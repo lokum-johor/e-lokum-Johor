@@ -1,4 +1,420 @@
-<<<UPDATE>>>
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pengurusan Tuntutan Lokum Johor 2026 (e-Lokum)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'johor-blue': '#0F294A',
+                        'johor-blue-light': '#1B3F6E',
+                        'johor-red': '#C8102E',
+                        'johor-gold': '#D4AF37'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .print-only { display: none; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: #fff !important; }
+            #print-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; }
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+    <!-- NOTIFIKASI TOAST -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[9999] space-y-2 no-print"></div>
+
+    <!-- MODAL PENGESAHAN -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[9998] hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+            <h3 id="confirm-title" class="text-base font-bold text-johor-blue mb-2">Pengesahan</h3>
+            <p id="confirm-message" class="text-xs text-slate-600 mb-5 leading-relaxed">Adakah anda pasti mahu meneruskan tindakan ini?</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 text-xs font-bold text-white bg-johor-red hover:bg-red-700 rounded-lg">Ya, Teruskan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== HALAMAN LOG MASUK & DAFTAR ==================== -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-johor-blue via-johor-blue-light to-slate-900">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20">
+            <div class="bg-johor-blue px-6 py-7 text-center relative overflow-hidden">
+                <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-white/10 border border-johor-gold/40 flex items-center justify-center">
+                    <i data-lucide="shield-check" class="w-8 h-8 text-johor-gold"></i>
+                </div>
+                <h1 class="text-xl font-extrabold text-white tracking-tight">e-Lokum Johor 2026</h1>
+                <p class="text-xs text-blue-200 mt-1">Sistem Pengurusan Tuntutan Elaun Lokum</p>
+                <div class="h-1 w-16 bg-johor-red mx-auto mt-3 rounded-full"></div>
+            </div>
+
+            <div class="p-6">
+                <!-- TAB LOG MASUK / DAFTAR -->
+                <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5 text-xs font-bold">
+                    <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-white text-johor-blue shadow-sm transition">Log Masuk</button>
+                    <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-slate-500 hover:text-johor-blue transition">Daftar Kali Pertama</button>
+                </div>
+
+                <!-- BORANG LOG MASUK -->
+                <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">E-mel</label>
+                        <input id="login-email" type="email" required placeholder="nama@moh.gov.my" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-johor-blue focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Kata Laluan</label>
+                        <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-johor-blue focus:outline-none">
+                    </div>
+                    <button type="submit" id="btn-login" class="w-full py-2.5 bg-johor-blue hover:bg-johor-blue-light text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i> Log Masuk
+                    </button>
+                </form>
+
+                <!-- BORANG DAFTAR KALI PERTAMA -->
+                <form id="form-register" onsubmit="handleRegister(event)" class="space-y-3 text-xs hidden max-h-[55vh] overflow-y-auto pr-1">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">E-mel *</label>
+                        <input id="reg-email" type="email" required placeholder="nama@moh.gov.my" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-johor-blue focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Kata Laluan *</label>
+                        <input id="reg-password" type="password" required minlength="4" placeholder="Minimum 4 aksara" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-johor-blue focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Penuh (seperti dalam IC) *</label>
+                        <input id="reg-nama" type="text" required placeholder="Dr. / Encik / Puan..." class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">No. Kad Pengenalan *</label>
+                        <input id="reg-kp" type="text" required placeholder="900101-01-1234" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jawatan *</label>
+                        <select id="reg-jawatan" required class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Unit / Jabatan</label>
+                            <input id="reg-unit" type="text" placeholder="cth: Kecemasan" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">No. Telefon</label>
+                            <input id="reg-tel" type="text" placeholder="012-3456789" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Hospital / Klinik Kesihatan</label>
+                        <input id="reg-hospital" type="text" placeholder="Taip nama tempat bertugas" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Bank &amp; No. Akaun</label>
+                        <input id="reg-bank" type="text" placeholder="cth: Maybank - 151012345678" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <button type="submit" id="btn-register" class="w-full py-2.5 bg-johor-red hover:bg-red-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 mt-2">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i> Daftar &amp; Aktifkan Akaun
+                    </button>
+                </form>
+
+                <p class="text-[10px] text-center text-slate-400 mt-5 leading-relaxed">
+                    Sistem ini bersambung terus ke Google Sheets rasmi.<br>Profil yang didaftarkan akan terus diaktifkan serta-merta.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APLIKASI UTAMA ==================== -->
+    <div id="app-shell" class="hidden min-h-screen flex">
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-johor-blue text-white flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 no-print">
+            <div class="p-5 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div id="sidebar-logo-wrap" class="w-10 h-10 rounded-xl bg-white/10 border border-johor-gold/40 flex items-center justify-center overflow-hidden">
+                        <i data-lucide="landmark" class="w-5 h-5 text-johor-gold"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-extrabold leading-tight">e-Lokum Johor</p>
+                        <p class="text-[10px] text-blue-200">Versi Live 2026</p>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleSidebar(false)" class="lg:hidden text-blue-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <nav class="flex-1 p-3 space-y-1 text-xs font-semibold">
+                <button type="button" onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-white/10 transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard Utama
+                </button>
+                <button type="button" onclick="startNewClaim()" data-nav="form" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-white/10 transition">
+                    <i data-lucide="file-plus-2" class="w-4 h-4"></i> Borang Tuntutan Baharu
+                </button>
+                <button type="button" onclick="navigate('history')" data-nav="history" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-white/10 transition">
+                    <i data-lucide="history" class="w-4 h-4"></i> Senarai &amp; Status
+                </button>
+                <button type="button" id="nav-admin-btn" onclick="navigate('admin')" data-nav="admin" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-white/10 transition">
+                    <i data-lucide="settings" class="w-4 h-4"></i> Panel Kawalan Admin
+                </button>
+                <button type="button" onclick="navigate('guide')" data-nav="guide" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-white/10 transition">
+                    <i data-lucide="book-open" class="w-4 h-4"></i> Panduan Pengguna
+                </button>
+            </nav>
+
+            <div class="p-4 border-t border-white/10">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-9 h-9 rounded-full bg-johor-red flex items-center justify-center font-bold text-xs" id="user-avatar">P</div>
+                    <div class="min-w-0">
+                        <p id="user-name-display" class="text-xs font-bold truncate">Pegawai</p>
+                        <p id="user-role-display" class="text-[10px] text-johor-gold uppercase tracking-wider">Pegawai</p>
+                    </div>
+                </div>
+                <button type="button" onclick="logout()" class="w-full py-2 bg-white/10 hover:bg-johor-red text-white text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Log Keluar
+                </button>
+            </div>
+        </aside>
+
+        <!-- KANDUNGAN UTAMA -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <header class="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between sticky top-0 z-30 no-print">
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="toggleSidebar(true)" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100">
+                        <i data-lucide="menu" class="w-5 h-5 text-johor-blue"></i>
+                    </button>
+                    <div>
+                        <h2 id="page-title" class="text-sm font-extrabold text-johor-blue">Dashboard Utama</h2>
+                        <p id="header-dept-name" class="text-[11px] text-slate-500">Jabatan Kesihatan Negeri Johor</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="syncFromGoogleSheets()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Segerak Data</span>
+                    </button>
+                    <button type="button" onclick="startNewClaim()" class="px-3 py-1.5 bg-johor-red hover:bg-red-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Tuntutan Baharu</span>
+                    </button>
+                </div>
+            </header>
+
+            <main class="flex-1 p-4 lg:p-6 space-y-5 max-w-7xl w-full mx-auto">
+
+                <!-- 1. VIEW: DASHBOARD -->
+                <section id="view-dashboard" class="view-section space-y-5">
+                    <div class="grid grid-cols-2 lg:grid-cols-6 gap-3" id="kpi-cards"></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                            <h3 class="text-sm font-bold text-johor-blue mb-3">Ringkasan Amaun Tuntutan Mengikut Bulan (RM)</h3>
+                            <div class="h-64"><canvas id="monthlyChart"></canvas></div>
+                        </div>
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                            <h3 class="text-sm font-bold text-johor-blue mb-3">Aktiviti Terkini</h3>
+                            <div id="recent-activities" class="space-y-3 text-xs"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. VIEW: BORANG TUNTUTAN DIGITAL -->
+                <section id="view-form" class="view-section hidden space-y-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+                            <div>
+                                <p class="text-[10px] font-bold uppercase tracking-widest text-johor-red">Kod Borang: JGH/LOKUM/SUKBKP/01_2026</p>
+                                <h3 class="text-base font-extrabold text-johor-blue">Borang Tuntutan Elaun Lokum</h3>
+                            </div>
+                            <span id="form-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Draf</span>
+                        </div>
+
+                        <!-- BAHAGIAN A -->
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-johor-blue bg-blue-50 px-3 py-2 rounded-lg mb-3">Bahagian A: Maklumat Pemohon</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">1. Nama Pegawai *</label>
+                                <input id="a-nama" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">2. No. Kad Pengenalan *</label>
+                                <input id="a-kp" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">3. Jawatan *</label>
+                                <select id="a-jawatan" onchange="recalculateAllRows()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">4. Unit / Tempat Bertugas</label>
+                                <input id="a-unit" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">5. Hospital / Klinik Kesihatan</label>
+                                <input id="a-hospital" type="text" placeholder="Taip sendiri nama tempat bertugas" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">6. E-mel</label>
+                                <input id="a-email" type="email" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">7. No. Telefon Bimbit</label>
+                                <input id="a-tel" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">8. Lokasi Lokum *</label>
+                                <select id="a-lokasi" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">9. Nama Bank &amp; No. Akaun</label>
+                                <input id="a-bank" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">10. Bulan Tuntutan</label>
+                                <select id="a-bulan" onchange="validateAllRows()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">11. Tahun Tuntutan</label>
+                                <input id="a-tahun" type="number" value="2026" onchange="validateAllRows()" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                            </div>
+                        </div>
+
+                        <!-- BAHAGIAN B -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-6 mb-3">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-johor-blue bg-blue-50 px-3 py-2 rounded-lg flex-1">Bahagian B: Butiran Tuntutan (Format Masa 24 Jam, Sokong 24:00)</h4>
+                            <button type="button" onclick="addClaimRow()" class="px-3 py-2 bg-johor-blue hover:bg-johor-blue-light text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Baris
+                            </button>
+                        </div>
+                        <div id="validation-alerts" class="space-y-1.5 mb-3"></div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-xs min-w-[900px]">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
+                                        <th class="p-2 text-center">Bil.</th>
+                                        <th class="p-2 text-left">Tarikh</th>
+                                        <th class="p-2 text-left">Hari</th>
+                                        <th class="p-2 text-center">Hakiki Masuk</th>
+                                        <th class="p-2 text-center">Hakiki Keluar</th>
+                                        <th class="p-2 text-center">Lokum Masuk</th>
+                                        <th class="p-2 text-center">Lokum Keluar</th>
+                                        <th class="p-2 text-right">Jam</th>
+                                        <th class="p-2 text-right">Kadar (RM)</th>
+                                        <th class="p-2 text-right">Amaun (RM)</th>
+                                        <th class="p-2 text-center">Tindakan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="claim-rows-body" class="divide-y divide-slate-100"></tbody>
+                                <tfoot>
+                                    <tr class="bg-blue-50 font-extrabold text-johor-blue">
+                                        <td colspan="7" class="p-2.5 text-right">JUMLAH KESELURUHAN:</td>
+                                        <td id="total-hours-display" class="p-2.5 text-right font-mono">0.00</td>
+                                        <td class="p-2.5"></td>
+                                        <td id="total-amount-display" class="p-2.5 text-right font-mono">RM 0.00</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <!-- SENARAI SEMAK DOKUMEN -->
+                        <div class="mt-6">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-johor-blue bg-blue-50 px-3 py-2 rounded-lg flex-1">Senarai Semak Dokumen Sokongan Wajib</h4>
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-johor-red bg-red-50 border border-red-200 px-3 py-2 rounded-lg cursor-pointer">
+                                    <input id="chk-first-time" type="checkbox" onchange="toggleFirstTime(this.checked)" class="rounded text-johor-red">
+                                    Pengisian Borang Kali Pertama (Wajib No. 5)
+                                </label>
+                            </div>
+                            <div class="mb-3">
+                                <div class="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                                    <span>Kemajuan Dokumen Sokongan</span>
+                                    <span id="checklist-progress-text">0 / 7 Lengkap (0%)</span>
+                                </div>
+                                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                    <div id="checklist-progress-bar" class="h-full bg-emerald-500 transition-all" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div id="checklist-items-container" class="space-y-2"></div>
+                            <div id="print-gate-alert" class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+                                <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                                <span id="print-gate-text"></span>
+                            </div>
+                        </div>
+
+                        <!-- BAHAGIAN C & D -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                                <h4 class="text-xs font-bold text-johor-blue uppercase">BAHAGIAN C : PERAKUAN PEMOHON</h4>
+                                <p class="text-[11px] text-slate-700 leading-relaxed">
+                                    Saya mengaku bahawa saya tidak menerima sebarang elaun atau bayaran lain atas tugas atas panggilan (on-call) bagi tempoh yang sama dengan tuntutan ini. Semua butiran tuntutan yang saya nyatakan di atas adalah tepat dan benar dan saya bertanggungjawab terhadap semua maklumat yang dinyatakan.
+                                </p>
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-johor-blue pt-1 cursor-pointer">
+                                    <input id="c-agree" type="checkbox" class="rounded">
+                                    Saya bersetuju dengan perakuan di atas.
+                                </label>
+                                <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                                    <input id="c-tarikh" type="date" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                                    <input id="c-nama-sahkan" type="text" placeholder="Nama Pemohon" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                                <h4 class="text-xs font-bold text-johor-blue uppercase">BAHAGIAN D : PENGESAHAN KETUA JABATAN</h4>
+                                <p class="text-[11px] text-slate-700 leading-relaxed">
+                                    Dengan ini saya mengesahkan bahawa pegawai ini dikehendaki menjalankan tugas di Jabatan Kecemasan Hospital selepas waktu pejabat dan telah menjalankan tugasnya sepertimana tuntutan tersebut. Tuntutan dan dokumen yang disertakan adalah benar dan tepat.
+                                </p>
+                                <p class="text-[10px] text-slate-400 italic">Ruangan tandatangan dan cop rasmi akan disediakan pada borang cetakan A4.</p>
+                            </div>
+                        </div>
+
+                        <!-- BUTANG TINDAKAN -->
+                        <div class="flex flex-wrap items-center justify-end gap-2 mt-6 pt-4 border-t border-slate-100">
+                            <button type="button" onclick="saveClaim('Draf')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-xl inline-flex items-center gap-1.5">
+                                <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Draf
+                            </button>
+                            <button type="button" id="btn-print-preview" onclick="openPrintPreviewFromForm()" class="px-4 py-2 bg-johor-blue hover:bg-johor-blue-light text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Pratonton Cetak
+                            </button>
+                            <button type="button" onclick="saveClaim('Dihantar')" class="px-5 py-2 bg-johor-red hover:bg-red-700 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i> Hantar Tuntutan
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. VIEW: SENARAI & STATUS -->
+                <section id="view-history" class="view-section hidden">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <h3 class="text-sm font-bold text-johor-blue mb-4">Senarai &amp; Status Tuntutan Saya</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-y border-slate-200 text-slate-700">
+                                        <th class="p-2.5 text-left">ID / Bulan</th>
+                                        <th class="p-2.5 text-left">Lokasi Lokum</th>
+                                        <th class="p-2.5 text-right">Jam</th>
+                                        <th class="p-2.5 text-right">Amaun (RM)</th>
+                                        <th class="p-2.5 text-center">Status</th>
+                                        <th class="p-2.5 text-center">Tindakan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- 4. VIEW: PANEL ADMIN -->
                 <section id="view-admin" class="view-section hidden space-y-5">
                     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -19,17 +435,14 @@
                             <div class="md:col-span-4">
                                 <label class="block font-semibold text-slate-700 mb-1">URL Web App Google Sheets (Apps Script)</label>
                                 <input id="set-gsheet-url" type="url" placeholder="https://script.google.com/macros/s/XXXX/exec" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]">
-                                <p class="text-[10px] text-slate-400 mt-1">Tampal URL Web App dari Google Apps Script untuk menghantar dan menarik rekod tuntutan secara live.</p>
                             </div>
                             <div class="md:col-span-2">
                                 <label class="block font-semibold text-slate-700 mb-1">Senarai Dropdown Jawatan (Bahagian A - No. 3)</label>
-                                <textarea id="set-jawatan-list" rows="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-[11px] font-sans leading-relaxed focus:ring-2 focus:ring-johor-blue focus:outline-none" placeholder="Satu jawatan setiap baris..."></textarea>
-                                <p class="text-[10px] text-slate-400 mt-1">Taip satu pilihan jawatan bagi setiap baris.</p>
+                                <textarea id="set-jawatan-list" rows="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-[11px] leading-relaxed" placeholder="Satu jawatan setiap baris..."></textarea>
                             </div>
                             <div class="md:col-span-2">
                                 <label class="block font-semibold text-slate-700 mb-1">Senarai Dropdown Lokasi Lokum (Bahagian A - No. 8)</label>
-                                <textarea id="set-lokasi-list" rows="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-[11px] font-sans leading-relaxed focus:ring-2 focus:ring-johor-blue focus:outline-none" placeholder="Satu hospital / lokasi setiap baris..."></textarea>
-                                <p class="text-[10px] text-slate-400 mt-1">Taip satu pilihan hospital / lokasi lokum bagi setiap baris.</p>
+                                <textarea id="set-lokasi-list" rows="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-[11px] leading-relaxed" placeholder="Satu hospital setiap baris..."></textarea>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-slate-100">
@@ -46,7 +459,7 @@
                         </div>
                     </div>
 
-                    <!-- Laporan Terperinci Bulanan -->
+                    <!-- LAPORAN TERPERINCI BULANAN -->
                     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                             <div>
@@ -66,7 +479,6 @@
                             </div>
                         </div>
 
-                        <!-- Penapis Laporan -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                             <div>
                                 <label class="block font-semibold text-slate-600 mb-1">Bulan</label>
@@ -93,74 +505,41 @@
                             </div>
                         </div>
 
-                        <!-- Ringkasan KPI Laporan -->
                         <div id="rep-kpi-wrap" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
-                        <!-- Pecahan Mengikut Kategori & Hospital -->
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <div class="border border-slate-200 rounded-xl overflow-hidden">
-                                <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 text-xs font-bold text-johor-blue">
-                                    Pecahan Mengikut Kategori (Jawatan)
-                                </div>
+                                <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 text-xs font-bold text-johor-blue">Pecahan Mengikut Kategori (Jawatan)</div>
                                 <div class="overflow-x-auto">
                                     <table class="w-full text-xs">
-                                        <thead>
-                                            <tr class="border-b border-slate-200 text-slate-600 bg-white">
-                                                <th class="p-2 text-left">Kategori / Jawatan</th>
-                                                <th class="p-2 text-center">Bil.</th>
-                                                <th class="p-2 text-right">Jam</th>
-                                                <th class="p-2 text-right">Amaun (RM)</th>
-                                            </tr>
-                                        </thead>
+                                        <thead><tr class="border-b border-slate-200 text-slate-600 bg-white"><th class="p-2 text-left">Kategori / Jawatan</th><th class="p-2 text-center">Bil.</th><th class="p-2 text-right">Jam</th><th class="p-2 text-right">Amaun (RM)</th></tr></thead>
                                         <tbody id="rep-by-category" class="divide-y divide-slate-100"></tbody>
                                     </table>
                                 </div>
                             </div>
                             <div class="border border-slate-200 rounded-xl overflow-hidden">
-                                <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 text-xs font-bold text-johor-blue">
-                                    Pecahan Mengikut Hospital / Lokasi Lokum
-                                </div>
+                                <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 text-xs font-bold text-johor-blue">Pecahan Mengikut Hospital / Lokasi Lokum</div>
                                 <div class="overflow-x-auto">
                                     <table class="w-full text-xs">
-                                        <thead>
-                                            <tr class="border-b border-slate-200 text-slate-600 bg-white">
-                                                <th class="p-2 text-left">Hospital / Lokasi</th>
-                                                <th class="p-2 text-center">Bil.</th>
-                                                <th class="p-2 text-right">Jam</th>
-                                                <th class="p-2 text-right">Amaun (RM)</th>
-                                            </tr>
-                                        </thead>
+                                        <thead><tr class="border-b border-slate-200 text-slate-600 bg-white"><th class="p-2 text-left">Hospital / Lokasi</th><th class="p-2 text-center">Bil.</th><th class="p-2 text-right">Jam</th><th class="p-2 text-right">Amaun (RM)</th></tr></thead>
                                         <tbody id="rep-by-hospital" class="divide-y divide-slate-100"></tbody>
                                     </table>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Senarai Nama Terperinci -->
                         <div class="border border-slate-200 rounded-xl overflow-hidden">
-                            <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 text-xs font-bold text-johor-blue">
-                                Senarai Nama Pegawai Terperinci
-                            </div>
+                            <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 text-xs font-bold text-johor-blue">Senarai Nama Pegawai Terperinci</div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-xs">
-                                    <thead>
-                                        <tr class="border-b border-slate-200 text-slate-600 bg-white">
-                                            <th class="p-2 text-center">Bil.</th>
-                                            <th class="p-2 text-left">Nama Pegawai</th>
-                                            <th class="p-2 text-left">Kategori / Jawatan</th>
-                                            <th class="p-2 text-left">Hospital / Lokasi Lokum</th>
-                                            <th class="p-2 text-center">Bulan</th>
-                                            <th class="p-2 text-right">Jam</th>
-                                            <th class="p-2 text-right">Amaun (RM)</th>
-                                            <th class="p-2 text-center">Status</th>
-                                        </tr>
-                                    </thead>
+                                    <thead><tr class="border-b border-slate-200 text-slate-600 bg-white"><th class="p-2 text-center">Bil.</th><th class="p-2 text-left">Nama Pegawai</th><th class="p-2 text-left">Kategori / Jawatan</th><th class="p-2 text-left">Hospital / Lokasi Lokum</th><th class="p-2 text-center">Bulan</th><th class="p-2 text-right">Jam</th><th class="p-2 text-right">Amaun (RM)</th><th class="p-2 text-center">Status</th></tr></thead>
                                     <tbody id="rep-names-body" class="divide-y divide-slate-100"></tbody>
                                 </table>
                             </div>
                         </div>
                     </div>
 
+                    <!-- SEMAKAN SEMUA TUNTUTAN -->
                     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                             <h3 class="text-sm font-bold text-johor-blue">Semakan Semua Tuntutan</h3>
@@ -168,21 +547,346 @@
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-xs">
-                                <thead>
-                                    <tr class="bg-slate-50 border-y border-slate-200 text-slate-700">
-                                        <th class="p-2.5 text-left">ID / Pegawai</th>
-                                        <th class="p-2.5 text-left">Jawatan &amp; Fasiliti</th>
-                                        <th class="p-2.5 text-right">Amaun (RM)</th>
-                                        <th class="p-2.5 text-center">Status</th>
-                                        <th class="p-2.5 text-center">Tindakan Admin</th>
-                                    </tr>
-                                </thead>
+                                <thead><tr class="bg-slate-50 border-y border-slate-200 text-slate-700"><th class="p-2.5 text-left">ID / Pegawai</th><th class="p-2.5 text-left">Jawatan &amp; Fasiliti</th><th class="p-2.5 text-right">Amaun (RM)</th><th class="p-2.5 text-center">Status</th><th class="p-2.5 text-center">Tindakan Admin</th></tr></thead>
                                 <tbody id="admin-table-body" class="divide-y divide-slate-100"></tbody>
                             </table>
                         </div>
                     </div>
                 </section>
-===
+
+                <!-- 5. VIEW: PRATONTON CETAK A4 -->
+                <section id="view-print" class="view-section hidden space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 no-print bg-white p-4 rounded-2xl border border-slate-200">
+                        <button type="button" onclick="navigate('form')" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg inline-flex items-center gap-1.5">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali ke Borang
+                        </button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="downloadPrintableForm()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Muat Turun Borang (HTML)
+                            </button>
+                            <button type="button" onclick="triggerPrint()" class="px-4 py-2 bg-johor-blue hover:bg-johor-blue-light text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak / Simpan PDF (A4)
+                            </button>
+                        </div>
+                    </div>
+                    <div id="print-sheet" class="bg-white p-6 md:p-10 rounded-xl shadow-md border border-slate-200 max-w-[210mm] mx-auto text-black"></div>
+                </section>
+
+                <!-- 6. VIEW: PANDUAN PENGGUNA -->
+                <section id="view-guide" class="view-section hidden">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 text-xs leading-relaxed">
+                        <h3 class="text-base font-extrabold text-johor-blue">Panduan Pengisian Borang Tuntutan Lokum Johor 2026</h3>
+                        <ul class="list-disc pl-5 space-y-2 text-slate-700">
+                            <li><strong>Format Masa 24 Jam:</strong> Gunakan format seperti <code>08:00</code>, <code>17:00</code>, atau <code>24:00</code> bagi waktu tamat tepat tengah malam.</li>
+                            <li><strong>Kadar Elaun Automatik:</strong> Pegawai Perubatan (<strong>RM80/jam</strong>) dan jawatan lain yang layak (<strong>RM40/jam</strong>).</li>
+                            <li><strong>Dokumen Wajib:</strong> Dokumen <strong>No. 1, 2, 3, dan 4</strong> wajib ditanda dan dimuat naik sebelum butang <strong>Pratonton Cetak</strong> dibuka. Dokumen <strong>No. 5</strong> wajib jika anda menanda kotak <em>Pengisian Borang Kali Pertama</em>.</li>
+                            <li><strong>Cetakan PDF:</strong> Gunakan butang <strong>Muat Turun Borang (HTML)</strong> untuk membuka fail A4 yang bersih di pelayar dan cetak/simpan sebagai PDF.</li>
+                        </ul>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        /* ==================== KONFIGURASI & DATA ==================== */
+        const STORAGE_KEY = "elokum_johor_2026_live_v1";
+        const ADMIN_EMAIL = "yana.mymaster10@gmail.com";
+        const BULAN_LIST = ["Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"];
+        const HARI_MY = ["Ahad","Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu"];
+
+        const DEFAULT_JAWATAN = [
+            "Pegawai Perubatan",
+            "Pegawai Farmasi",
+            "Penolong Pegawai Perubatan",
+            "Jururawat",
+            "Penolong Pegawai Farmasi",
+            "Juruteknologi Makmal Perubatan",
+            "Juru X-Ray",
+            "Pembantu Perawatan Kesihatan"
+        ];
+
+        const DEFAULT_LOKASI_JOHOR = [
+            "Hospital Sultanah Aminah, Johor Bahru",
+            "Hospital Sultan Ismail, Johor Bahru",
+            "Hospital Permai, Johor Bahru",
+            "Hospital Pakar Sultanah Fatimah, Muar",
+            "Hospital Sultanah Nora Ismail, Batu Pahat",
+            "Hospital Enche' Besar Hajjah Khalsom, Kluang",
+            "Hospital Segamat",
+            "Hospital Kota Tinggi",
+            "Hospital Pontian",
+            "Hospital Tangkak",
+            "Hospital Temenggong Seri Maharaja Tun Ibrahim, Kulai",
+            "Hospital Mersing"
+        ];
+
+        const CHECKLIST_DOCS = [
+            "Borang Tuntutan JGH/LOKUM/SUKBKP/01_2026.",
+            "Jadual Bertugas Elaun Lokum.",
+            "Salinan kad perakam waktu / Buku Daftar Kedatangan / sistem pengesahan kehadiran bagi kerja hakiki dan lokum.",
+            "Salinan jadual waktu kerja hakiki.",
+            "Salinan Kad Pengenalan dan Akaun Bank pegawai.",
+            "Salinan Jadual ETAP / Jadual Bertugas Lebih Masa.",
+            "Pengesahan Ketua Jabatan kepada semua dokumen sokongan."
+        ];
+
+        const DEFAULT_STATE = {
+            user: null,
+            settings: {
+                deptName: "Jabatan Kesihatan Negeri Johor",
+                logoData: "",
+                rateDoctor: 80,
+                rateOther: 40,
+                googleSheetUrl: "https://script.google.com/macros/s/AKfycbxpppBIZ02LW7MFo2w8Jb7qEYbYcmRBhdpk2I1NR1Z8XwWWbd68Z2o7vj5MnbpKjk8eCQ/exec",
+                jawatanList: [...DEFAULT_JAWATAN],
+                lokasiList: [...DEFAULT_LOKASI_JOHOR]
+            },
+            claims: [],
+            activeClaimId: null,
+            activeRows: [],
+            isFirstTime: false,
+            activeChecklist: CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }))
+        };
+
+        let state = loadState();
+        let monthlyChartInstance = null;
+        let currentPrintClaim = null;
+        let confirmCallback = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return {
+                        ...DEFAULT_STATE,
+                        ...parsed,
+                        settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) }
+                    };
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function persistState() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+
+        function getJawatanOptions() {
+            return (Array.isArray(state.settings.jawatanList) && state.settings.jawatanList.length)
+                ? state.settings.jawatanList : DEFAULT_JAWATAN;
+        }
+
+        function getLokasiOptions() {
+            return (Array.isArray(state.settings.lokasiList) && state.settings.lokasiList.length)
+                ? state.settings.lokasiList : DEFAULT_LOKASI_JOHOR;
+        }
+
+        function getRateForJawatan(jawatan) {
+            return String(jawatan || "").toLowerCase().includes("pegawai perubatan") && !String(jawatan || "").toLowerCase().includes("penolong")
+                ? Number(state.settings.rateDoctor || 80)
+                : Number(state.settings.rateOther || 40);
+        }
+
+        function statusBadgeClass(status) {
+            if (status === "Diluluskan") return "bg-emerald-100 text-emerald-800";
+            if (status === "Dihantar" || status === "Dalam Semakan") return "bg-blue-100 text-blue-800";
+            if (status === "Dikembalikan untuk Pembetulan") return "bg-red-100 text-red-800";
+            return "bg-slate-100 text-slate-700";
+        }
+
+        function showToast(msg, type = "info") {
+            const colors = {
+                success: "bg-emerald-600 text-white",
+                error: "bg-johor-red text-white",
+                warning: "bg-amber-500 text-white",
+                info: "bg-johor-blue text-white"
+            };
+            const el = document.createElement("div");
+            el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 max-w-sm`;
+            el.textContent = msg;
+            document.getElementById("toast-container").appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById("confirm-title").textContent = title;
+            document.getElementById("confirm-message").textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById("confirm-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById("confirm-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            confirmCallback = null;
+        }
+
+        document.getElementById("confirm-ok-btn").addEventListener("click", () => {
+            if (typeof confirmCallback === "function") confirmCallback();
+            closeConfirmModal();
+        });
+
+        function toggleSidebar(show) {
+            const sb = document.getElementById("sidebar");
+            if (show) sb.classList.remove("-translate-x-full");
+            else sb.classList.add("-translate-x-full");
+        }
+
+        /* ==================== AUTH (LIVE GOOGLE SHEETS) ==================== */
+        function switchAuthTab(tab) {
+            const isLogin = tab === "login";
+            document.getElementById("form-login").classList.toggle("hidden", !isLogin);
+            document.getElementById("form-register").classList.toggle("hidden", isLogin);
+            document.getElementById("tab-login").className = isLogin ? "py-2 rounded-lg bg-white text-johor-blue shadow-sm transition" : "py-2 rounded-lg text-slate-500 hover:text-johor-blue transition";
+            document.getElementById("tab-register").className = !isLogin ? "py-2 rounded-lg bg-white text-johor-blue shadow-sm transition" : "py-2 rounded-lg text-slate-500 hover:text-johor-blue transition";
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById("login-email").value.trim().toLowerCase();
+            const password = document.getElementById("login-password").value;
+            const btn = document.getElementById("btn-login");
+            btn.disabled = true; btn.textContent = "Mengesahkan...";
+            try {
+                const res = await fetch(state.settings.googleSheetUrl, {
+                    method: "POST",
+                    body: JSON.stringify({ action: "login", email, password })
+                });
+                const data = await res.json();
+                if (data.status === "ok" && data.user) {
+                    state.user = data.user;
+                    persistState();
+                    enterApp();
+                    showToast(`Selamat datang, ${data.user.nama || data.user.email}!`, "success");
+                    syncFromGoogleSheets();
+                } else {
+                    showToast(data.message || "Log masuk gagal.", "error");
+                }
+            } catch (err) {
+                showToast("Gagal menghubungi Google Sheets. Sila semak sambungan internet.", "error");
+            } finally {
+                btn.disabled = false; btn.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i> Log Masuk`;
+                lucide.createIcons();
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-register");
+            btn.disabled = true; btn.textContent = "Mendaftar...";
+            const user = {
+                email: document.getElementById("reg-email").value.trim().toLowerCase(),
+                password: document.getElementById("reg-password").value,
+                nama: document.getElementById("reg-nama").value.trim(),
+                kp: document.getElementById("reg-kp").value.trim(),
+                jawatan: document.getElementById("reg-jawatan").value,
+                unit: document.getElementById("reg-unit").value.trim(),
+                tel: document.getElementById("reg-tel").value.trim(),
+                hospital: document.getElementById("reg-hospital").value.trim(),
+                bank: document.getElementById("reg-bank").value.trim()
+            };
+            try {
+                const res = await fetch(state.settings.googleSheetUrl, {
+                    method: "POST",
+                    body: JSON.stringify({ action: "register", user })
+                });
+                const data = await res.json();
+                if (data.status === "ok" && data.user) {
+                    state.user = data.user;
+                    persistState();
+                    enterApp();
+                    showToast("Akaun berjaya didaftarkan & terus diaktifkan!", "success");
+                } else {
+                    showToast(data.message || "Pendaftaran gagal.", "error");
+                }
+            } catch (err) {
+                showToast("Gagal menghubungi Google Sheets.", "error");
+            } finally {
+                btn.disabled = false; btn.innerHTML = `<i data-lucide="user-plus" class="w-4 h-4"></i> Daftar & Aktifkan Akaun`;
+                lucide.createIcons();
+            }
+        }
+
+        function logout() {
+            state.user = null;
+            persistState();
+            document.getElementById("app-shell").classList.add("hidden");
+            document.getElementById("auth-screen").classList.remove("hidden");
+        }
+
+        function populateDropdowns() {
+            const jOpts = getJawatanOptions().map(j => `<option value="${j}">${j}</option>`).join("");
+            const lOpts = getLokasiOptions().map(l => `<option value="${l}">${l}</option>`).join("");
+            const bOpts = BULAN_LIST.map(b => `<option value="${b}">${b}</option>`).join("");
+            ["reg-jawatan", "a-jawatan"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = jOpts;
+            });
+            const lok = document.getElementById("a-lokasi");
+            if (lok) lok.innerHTML = lOpts;
+            const bln = document.getElementById("a-bulan");
+            if (bln) bln.innerHTML = bOpts;
+        }
+
+        function applyBranding() {
+            document.getElementById("header-dept-name").textContent = state.settings.deptName || "Jabatan Kesihatan Negeri Johor";
+            const wrap = document.getElementById("sidebar-logo-wrap");
+            if (state.settings.logoData) {
+                wrap.innerHTML = `<img src="${state.settings.logoData}" class="w-full h-full object-contain bg-white p-0.5">`;
+            }
+        }
+
+        function enterApp() {
+            document.getElementById("auth-screen").classList.add("hidden");
+            document.getElementById("app-shell").classList.remove("hidden");
+            populateDropdowns();
+            applyBranding();
+
+            const u = state.user;
+            const isAdmin = u.role === "admin" || (u.email || "").toLowerCase() === ADMIN_EMAIL;
+            document.getElementById("user-name-display").textContent = u.nama || u.email;
+            document.getElementById("user-role-display").textContent = isAdmin ? "Pentadbir (Admin)" : "Pegawai";
+            document.getElementById("user-avatar").textContent = (u.nama || u.email || "P").charAt(0).toUpperCase();
+            document.getElementById("nav-admin-btn").classList.toggle("hidden", !isAdmin);
+
+            // Isi tetapan admin
+            document.getElementById("set-dept-name").value = state.settings.deptName || "";
+            document.getElementById("set-rate-doc").value = state.settings.rateDoctor || 80;
+            document.getElementById("set-rate-other").value = state.settings.rateOther || 40;
+            document.getElementById("set-gsheet-url").value = state.settings.googleSheetUrl || "";
+            document.getElementById("set-jawatan-list").value = getJawatanOptions().join("\n");
+            document.getElementById("set-lokasi-list").value = getLokasiOptions().join("\n");
+
+            navigate("dashboard");
+        }
+
+        function navigate(view) {
+            document.querySelectorAll(".view-section").forEach(s => s.classList.add("hidden"));
+            const target = document.getElementById(`view-${view}`);
+            if (target) target.classList.remove("hidden");
+
+            const titles = {
+                dashboard: "Dashboard Utama",
+                form: "Borang Tuntutan Digital",
+                history: "Senarai & Status Tuntutan",
+                admin: "Panel Kawalan Admin",
+                print: "Pratonton Borang Rasmi A4",
+                guide: "Panduan Pengguna"
+            };
+            document.getElementById("page-title").textContent = titles[view] || "e-Lokum Johor 2026";
+
+            document.querySelectorAll(".nav-btn").forEach(btn => {
+                const active = btn.dataset.nav === view;
+                btn.classList.toggle("bg-white/15", active);
+                btn.classList.toggle("text-johor-gold", active);
+            });
+
             if (view === "dashboard") renderDashboard();
             if (view === "history") renderHistoryTable();
             if (view === "admin") {
@@ -193,7 +897,604 @@
             toggleSidebar(false);
             lucide.createIcons();
         }
-===
+
+        /* ==================== GOOGLE SHEETS SYNC ==================== */
+        async function pushClaimToGoogleSheets(claim) {
+            if (!state.settings.googleSheetUrl) return;
+            try {
+                await fetch(state.settings.googleSheetUrl, {
+                    method: "POST",
+                    body: JSON.stringify({ action: "saveClaim", claim })
+                });
+            } catch (e) {}
+        }
+
+        async function syncFromGoogleSheets() {
+            if (!state.settings.googleSheetUrl || !state.user) return;
+            try {
+                const url = `${state.settings.googleSheetUrl}?email=${encodeURIComponent(state.user.email)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.status === "ok" && Array.isArray(data.claims)) {
+                    state.claims = data.claims;
+                    persistState();
+                    renderDashboard();
+                    renderHistoryTable();
+                    if (state.user.role === "admin" || state.user.email.toLowerCase() === ADMIN_EMAIL) {
+                        populateReportFilters();
+                        renderMonthlyReport();
+                        renderAdminTable();
+                    }
+                    showToast("Data berjaya disegerakkan dari Google Sheets.", "success");
+                }
+            } catch (e) {
+                showToast("Tidak dapat menarik data dari Google Sheets.", "warning");
+            }
+        }
+
+        /* ==================== DASHBOARD ==================== */
+        function getVisibleClaims() {
+            if (!state.user) return [];
+            const isAdmin = state.user.role === "admin" || state.user.email.toLowerCase() === ADMIN_EMAIL;
+            if (isAdmin) return state.claims;
+            return state.claims.filter(c => (c.ownerEmail || c.email || "").toLowerCase() === state.user.email.toLowerCase());
+        }
+
+        function renderDashboard() {
+            const claims = getVisibleClaims();
+            const totalClaims = claims.length;
+            const totalHours = claims.reduce((s, c) => s + Number(c.totalHours || 0), 0);
+            const totalAmount = claims.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
+            const inReview = claims.filter(c => c.status === "Dihantar" || c.status === "Dalam Semakan").length;
+            const approved = claims.filter(c => c.status === "Diluluskan").length;
+            const returned = claims.filter(c => c.status === "Dikembalikan untuk Pembetulan").length;
+
+            document.getElementById("kpi-cards").innerHTML = `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Jumlah Tuntutan</p><p class="text-xl font-extrabold text-johor-blue mt-1">${totalClaims}</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Jumlah Jam</p><p class="text-xl font-extrabold text-johor-blue mt-1">${totalHours.toFixed(1)}</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Amaun (RM)</p><p class="text-xl font-extrabold text-emerald-700 mt-1">${totalAmount.toFixed(0)}</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Dalam Semakan</p><p class="text-xl font-extrabold text-blue-600 mt-1">${inReview}</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Diluluskan</p><p class="text-xl font-extrabold text-emerald-600 mt-1">${approved}</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Dikembalikan</p><p class="text-xl font-extrabold text-johor-red mt-1">${returned}</p></div>
+            `;
+
+            const monthTotals = BULAN_LIST.map(b => claims.filter(c => c.bulan === b).reduce((s, c) => s + Number(c.totalAmount || 0), 0));
+            const ctx = document.getElementById("monthlyChart").getContext("2d");
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+            monthlyChartInstance = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels: BULAN_LIST.map(b => b.slice(0, 3)),
+                    datasets: [{ label: "Amaun (RM)", data: monthTotals, backgroundColor: "#0F294A", borderRadius: 6 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            const recent = claims.slice(-5).reverse();
+            document.getElementById("recent-activities").innerHTML = recent.length ? recent.map(c => `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-bold text-slate-800 truncate">${c.nama || c.id}</p>
+                        <p class="text-[10px] text-slate-500">${c.bulan} ${c.tahun} • RM ${Number(c.totalAmount || 0).toFixed(2)}</p>
+                    </div>
+                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-full shrink-0 ${statusBadgeClass(c.status)}">${c.status}</span>
+                </div>
+            `).join("") : `<p class="text-slate-400 text-center py-6">Tiada aktiviti tuntutan lagi.</p>`;
+        }
+
+        /* ==================== BORANG TUNTUTAN DIGITAL ==================== */
+        function startNewClaim() {
+            state.activeClaimId = null;
+            const u = state.user || {};
+            document.getElementById("a-nama").value = u.nama || "";
+            document.getElementById("a-kp").value = u.kp || "";
+            if (u.jawatan) document.getElementById("a-jawatan").value = u.jawatan;
+            document.getElementById("a-unit").value = u.unit || "";
+            document.getElementById("a-hospital").value = u.hospital || "";
+            document.getElementById("a-email").value = u.email || "";
+            document.getElementById("a-tel").value = u.tel || "";
+            document.getElementById("a-bank").value = u.bank || "";
+            document.getElementById("a-bulan").value = BULAN_LIST[new Date().getMonth()];
+            document.getElementById("a-tahun").value = 2026;
+            document.getElementById("c-tarikh").value = new Date().toISOString().split("T")[0];
+            document.getElementById("c-nama-sahkan").value = u.nama || "";
+            document.getElementById("c-agree").checked = false;
+            document.getElementById("form-status-badge").textContent = "Draf";
+            state.isFirstTime = false;
+            document.getElementById("chk-first-time").checked = false;
+            state.activeChecklist = CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }));
+            state.activeRows = [{
+                tarikh: new Date().toISOString().split("T")[0],
+                hakikiIn: "08:00", hakikiOut: "17:00",
+                lokumIn: "17:00", lokumOut: "22:00",
+                hours: 5, rate: getRateForJawatan(document.getElementById("a-jawatan").value),
+                amount: 5 * getRateForJawatan(document.getElementById("a-jawatan").value)
+            }];
+            renderClaimRows();
+            renderChecklist();
+            navigate("form");
+        }
+
+        function timeToMinutes(t) {
+            if (!t) return NaN;
+            const m = String(t).trim().match(/^(\d{1,2}):(\d{2})$/);
+            if (!m) return NaN;
+            const hh = Number(m[1]), mm = Number(m[2]);
+            if (hh === 24 && mm === 0) return 1440;
+            if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return NaN;
+            return hh * 60 + mm;
+        }
+
+        function getDayNameMalay(dateStr) {
+            if (!dateStr) return "-";
+            const d = new Date(dateStr + "T00:00:00");
+            return isNaN(d) ? "-" : HARI_MY[d.getDay()];
+        }
+
+        function addClaimRow() {
+            const rate = getRateForJawatan(document.getElementById("a-jawatan").value);
+            state.activeRows.push({ tarikh: "", hakikiIn: "08:00", hakikiOut: "17:00", lokumIn: "17:00", lokumOut: "22:00", hours: 5, rate, amount: 5 * rate });
+            renderClaimRows();
+        }
+
+        function duplicateRow(idx) {
+            state.activeRows.splice(idx + 1, 0, { ...state.activeRows[idx] });
+            renderClaimRows();
+        }
+
+        function removeRow(idx) {
+            state.activeRows.splice(idx, 1);
+            renderClaimRows();
+        }
+
+        function updateRow(idx, field, val) {
+            state.activeRows[idx][field] = val;
+            recalculateAllRows();
+        }
+
+        function recalculateAllRows() {
+            const rate = getRateForJawatan(document.getElementById("a-jawatan").value);
+            let totalH = 0, totalA = 0;
+            state.activeRows.forEach(r => {
+                const start = timeToMinutes(r.lokumIn);
+                const end = timeToMinutes(r.lokumOut);
+                let hrs = 0;
+                if (!isNaN(start) && !isNaN(end) && end > start) hrs = (end - start) / 60;
+                r.hours = Number(hrs.toFixed(2));
+                r.rate = rate;
+                r.amount = Number((r.hours * rate).toFixed(2));
+                totalH += r.hours;
+                totalA += r.amount;
+            });
+            document.getElementById("total-hours-display").textContent = totalH.toFixed(2);
+            document.getElementById("total-amount-display").textContent = `RM ${totalA.toFixed(2)}`;
+            renderClaimRows(true);
+            validateAllRows();
+        }
+
+        function validateAllRows() {
+            const alerts = [];
+            const selectedMonth = document.getElementById("a-bulan").value;
+            const selectedYear = Number(document.getElementById("a-tahun").value);
+            const seen = new Set();
+
+            state.activeRows.forEach((r, i) => {
+                const rowNo = i + 1;
+                const s = timeToMinutes(r.lokumIn), e = timeToMinutes(r.lokumOut);
+                if (isNaN(s) || isNaN(e)) alerts.push(`Baris ${rowNo}: Format masa lokum tidak sah (guna HH:MM, contoh 17:00 atau 24:00).`);
+                else if (e <= s) alerts.push(`Baris ${rowNo}: Waktu tamat lokum mesti lebih lewat daripada waktu mula (jika merentasi tengah malam, sila pisahkan mengikut tarikh).`);
+
+                const hs = timeToMinutes(r.hakikiIn), he = timeToMinutes(r.hakikiOut);
+                if (!isNaN(s) && !isNaN(e) && !isNaN(hs) && !isNaN(he) && Math.max(s, hs) < Math.min(e, he)) {
+                    alerts.push(`Baris ${rowNo}: Waktu lokum bertindih dengan waktu kerja hakiki.`);
+                }
+                if (r.tarikh) {
+                    const d = new Date(r.tarikh + "T00:00:00");
+                    if (!isNaN(d) && (BULAN_LIST[d.getMonth()] !== selectedMonth || d.getFullYear() !== selectedYear)) {
+                        alerts.push(`Baris ${rowNo}: Tarikh di luar bulan/tahun tuntutan (${selectedMonth} ${selectedYear}).`);
+                    }
+                    const key = `${r.tarikh}|${r.lokumIn}|${r.lokumOut}`;
+                    if (seen.has(key)) alerts.push(`Baris ${rowNo}: Rekod tuntutan pendua dikesan.`);
+                    seen.add(key);
+                }
+            });
+
+            document.getElementById("validation-alerts").innerHTML = alerts.map(a =>
+                `<div class="text-[11px] px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 font-medium">⚠ ${a}</div>`
+            ).join("");
+        }
+
+        function renderClaimRows(skipCalc) {
+            const tbody = document.getElementById("claim-rows-body");
+            const rate = getRateForJawatan(document.getElementById("a-jawatan").value);
+            if (!skipCalc) {
+                let totalH = 0, totalA = 0;
+                state.activeRows.forEach(r => { totalH += Number(r.hours || 0); totalA += Number(r.amount || 0); });
+                document.getElementById("total-hours-display").textContent = totalH.toFixed(2);
+                document.getElementById("total-amount-display").textContent = `RM ${totalA.toFixed(2)}`;
+            }
+            tbody.innerHTML = state.activeRows.map((r, i) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-1.5 text-center font-semibold text-slate-500">${i + 1}</td>
+                    <td class="p-1.5"><input type="date" value="${r.tarikh || ""}" onchange="updateRow(${i},'tarikh',this.value)" class="px-2 py-1 border border-slate-300 rounded w-32"></td>
+                    <td class="p-1.5 text-slate-600">${getDayNameMalay(r.tarikh)}</td>
+                    <td class="p-1.5"><input type="text" value="${r.hakikiIn || ""}" onchange="updateRow(${i},'hakikiIn',this.value)" placeholder="08:00" class="px-2 py-1 border border-slate-300 rounded w-16 text-center font-mono"></td>
+                    <td class="p-1.5"><input type="text" value="${r.hakikiOut || ""}" onchange="updateRow(${i},'hakikiOut',this.value)" placeholder="17:00" class="px-2 py-1 border border-slate-300 rounded w-16 text-center font-mono"></td>
+                    <td class="p-1.5"><input type="text" value="${r.lokumIn || ""}" onchange="updateRow(${i},'lokumIn',this.value)" placeholder="17:00" class="px-2 py-1 border border-slate-300 rounded w-16 text-center font-mono"></td>
+                    <td class="p-1.5"><input type="text" value="${r.lokumOut || ""}" onchange="updateRow(${i},'lokumOut',this.value)" placeholder="22:00" class="px-2 py-1 border border-slate-300 rounded w-16 text-center font-mono"></td>
+                    <td class="p-1.5 text-right font-mono">${Number(r.hours || 0).toFixed(2)}</td>
+                    <td class="p-1.5 text-right font-mono">${Number(r.rate || rate).toFixed(2)}</td>
+                    <td class="p-1.5 text-right font-mono font-bold text-johor-blue">${Number(r.amount || 0).toFixed(2)}</td>
+                    <td class="p-1.5 text-center whitespace-nowrap">
+                        <button type="button" onclick="duplicateRow(${i})" title="Duplikasi" class="p-1 text-blue-600 hover:bg-blue-50 rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" onclick="removeRow(${i})" title="Padam" class="p-1 text-red-600 hover:bg-red-50 rounded"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                </tr>
+            `).join("");
+            lucide.createIcons();
+        }
+
+        /* ==================== CHECKLIST DOKUMEN WAJIB ==================== */
+        function getRequiredDocIndices() {
+            return state.isFirstTime ? [0, 1, 2, 3, 4] : [0, 1, 2, 3];
+        }
+
+        function getMissingMandatoryDocs() {
+            return getRequiredDocIndices().filter(idx => {
+                const item = state.activeChecklist[idx];
+                return !item || !item.checked || !item.fileName;
+            }).map(idx => idx + 1);
+        }
+
+        function toggleFirstTime(checked) {
+            state.isFirstTime = checked;
+            renderChecklist();
+        }
+
+        function toggleChecklist(idx, checked) {
+            state.activeChecklist[idx].checked = checked;
+            renderChecklist();
+        }
+
+        function handleDocUpload(idx, event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            state.activeChecklist[idx].fileName = file.name;
+            state.activeChecklist[idx].checked = true;
+            renderChecklist();
+            showToast(`Fail "${file.name}" dilampirkan.`, "success");
+        }
+
+        function renderChecklist() {
+            const req = getRequiredDocIndices();
+            document.getElementById("checklist-items-container").innerHTML = CHECKLIST_DOCS.map((doc, idx) => {
+                const item = state.activeChecklist[idx] || { checked: false, fileName: "" };
+                const isReq = req.includes(idx);
+                const badge = isReq ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700">Wajib</span>`
+                    : (idx === 4 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700">Wajib Kali Pertama</span>` : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">Sokongan</span>`);
+                return `
+                    <div class="p-2.5 rounded-xl border ${item.checked && item.fileName ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-white"} flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <input type="checkbox" ${item.checked ? "checked" : ""} onchange="toggleChecklist(${idx}, this.checked)" class="mt-0.5 rounded text-johor-blue">
+                            <span><strong>${idx + 1}.</strong> ${doc} ${badge}</span>
+                        </label>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[10px] ${item.fileName ? "text-emerald-700 font-semibold" : "text-slate-400"} truncate max-w-[140px]">${item.fileName || "Tiada fail"}</span>
+                            <label class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer font-semibold text-[11px]">
+                                Muat Naik <input type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="handleDocUpload(${idx}, event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const done = state.activeChecklist.filter(c => c.checked && c.fileName).length;
+            const total = CHECKLIST_DOCS.length;
+            const pct = Math.round((done / total) * 100);
+            document.getElementById("checklist-progress-text").textContent = `${done} / ${total} Lengkap (${pct}%)`;
+            document.getElementById("checklist-progress-bar").style.width = `${pct}%`;
+
+            const missing = getMissingMandatoryDocs();
+            const alertEl = document.getElementById("print-gate-alert");
+            const btnPrint = document.getElementById("btn-print-preview");
+            if (missing.length > 0) {
+                alertEl.classList.remove("hidden");
+                document.getElementById("print-gate-text").innerHTML = `<strong>Fungsi cetak dikunci:</strong> Sila tandakan dan muat naik fail bagi dokumen wajib <strong>No. ${missing.join(", ")}</strong> untuk membolehkan cetakan borang rasmi.`;
+                btnPrint.classList.add("opacity-60");
+            } else {
+                alertEl.classList.add("hidden");
+                btnPrint.classList.remove("opacity-60");
+            }
+            lucide.createIcons();
+        }
+
+        function collectFormData(status) {
+            const totalHours = state.activeRows.reduce((s, r) => s + Number(r.hours || 0), 0);
+            const totalAmount = state.activeRows.reduce((s, r) => s + Number(r.amount || 0), 0);
+            return {
+                id: state.activeClaimId || `LKM-${Date.now().toString().slice(-6)}`,
+                ownerEmail: (state.user && state.user.email) || document.getElementById("a-email").value.trim().toLowerCase(),
+                nama: document.getElementById("a-nama").value.trim(),
+                kp: document.getElementById("a-kp").value.trim(),
+                jawatan: document.getElementById("a-jawatan").value,
+                unit: document.getElementById("a-unit").value.trim(),
+                hospital: document.getElementById("a-hospital").value.trim(),
+                email: document.getElementById("a-email").value.trim(),
+                tel: document.getElementById("a-tel").value.trim(),
+                lokasi: document.getElementById("a-lokasi").value,
+                bank: document.getElementById("a-bank").value.trim(),
+                bulan: document.getElementById("a-bulan").value,
+                tahun: Number(document.getElementById("a-tahun").value || 2026),
+                rows: JSON.parse(JSON.stringify(state.activeRows)),
+                totalHours: Number(totalHours.toFixed(2)),
+                totalAmount: Number(totalAmount.toFixed(2)),
+                isFirstTime: state.isFirstTime,
+                checklist: JSON.parse(JSON.stringify(state.activeChecklist)),
+                tarikhAkuan: document.getElementById("c-tarikh").value,
+                status,
+                updatedAt: new Date().toISOString().split("T")[0]
+            };
+        }
+
+        async function saveClaim(status) {
+            if (status === "Dihantar") {
+                const missing = getMissingMandatoryDocs();
+                if (missing.length > 0) {
+                    showToast(`Sila lengkapkan & muat naik dokumen wajib No. ${missing.join(", ")} sebelum menghantar.`, "error");
+                    return;
+                }
+                if (!document.getElementById("c-agree").checked) {
+                    showToast("Sila tandakan persetujuan Perakuan Pemohon (Bahagian C).", "warning");
+                    return;
+                }
+            }
+            const claim = collectFormData(status);
+            const idx = state.claims.findIndex(x => x.id === claim.id);
+            if (idx >= 0) state.claims[idx] = claim;
+            else state.claims.push(claim);
+            state.activeClaimId = claim.id;
+            document.getElementById("form-status-badge").textContent = status;
+            persistState();
+            await pushClaimToGoogleSheets(claim);
+            showToast(`Tuntutan ${claim.id} berjaya disimpan sebagai "${status}".`, "success");
+        }
+
+        /* ==================== CETAKAN A4 & JATA JOHOR ==================== */
+        window.openPrintPreviewFromForm = function() {
+            const missing = getMissingMandatoryDocs();
+            if (missing.length > 0) {
+                showToast(`Cetakan disekat! Dokumen wajib No. ${missing.join(", ")} belum lengkap dimuat naik.`, "error");
+                return;
+            }
+            currentPrintClaim = collectFormData(document.getElementById("form-status-badge").textContent || "Draf");
+            renderPrintSheet(currentPrintClaim);
+            navigate("print");
+        };
+
+        window.openPrintPreviewById = function(id) {
+            const c = state.claims.find(x => x.id === id);
+            if (!c) return;
+            currentPrintClaim = c;
+            renderPrintSheet(c);
+            navigate("print");
+        };
+
+        function getJataJohorMarkup() {
+            if (state.settings.logoData) {
+                return `<img src="${state.settings.logoData}" alt="Logo Jabatan" style="width:64px;height:64px;object-fit:contain;">`;
+            }
+            return `<svg viewBox="0 0 100 100" width="62" height="62" xmlns="http://www.w3.org/2000/svg">
+                <path d="M50 6 L86 18 L86 52 C86 74 68 88 50 95 C32 88 14 74 14 52 L14 18 Z" fill="#0F294A" stroke="#D4AF37" stroke-width="4"/>
+                <path d="M50 14 L78 23 L78 51 C78 68 64 80 50 86 C36 80 22 68 22 51 L22 23 Z" fill="#C8102E"/>
+                <circle cx="50" cy="46" r="16" fill="#fff"/>
+                <circle cx="54" cy="46" r="13" fill="#C8102E"/>
+                <polygon points="44,34 46,40 52,40 47,44 49,50 44,46 39,50 41,44 36,40 42,40" fill="#D4AF37"/>
+                <text x="50" y="76" text-anchor="middle" fill="#D4AF37" font-size="9" font-weight="bold" font-family="Arial">JOHOR</text>
+            </svg>`;
+        }
+
+        function renderPrintSheet(c) {
+            const rowsHtml = (c.rows || []).map((r, i) => `
+                <tr>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${i + 1}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.tarikh || "-"}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${getDayNameMalay(r.tarikh)}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.hakikiIn || "-"}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.hakikiOut || "-"}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.lokumIn || "-"}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.lokumOut || "-"}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:right;">${Number(r.hours || 0).toFixed(2)}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:right;">${Number(r.rate || 0).toFixed(2)}</td>
+                    <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;">${Number(r.amount || 0).toFixed(2)}</td>
+                </tr>
+            `).join("");
+
+            document.getElementById("print-sheet").innerHTML = `
+                <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:12px;">
+                    <div>${getJataJohorMarkup()}</div>
+                    <div style="flex:1;text-align:center;">
+                        <div style="font-size:11px;font-weight:bold;">${state.settings.deptName.toUpperCase()}</div>
+                        <div style="font-size:14px;font-weight:900;margin-top:2px;">BORANG TUNTUTAN ELAUN LOKUM</div>
+                        <div style="font-size:10px;margin-top:2px;">Rujukan: <strong>JGH/LOKUM/SUKBKP/01_2026</strong></div>
+                    </div>
+                </div>
+
+                <div style="font-size:11px;font-weight:bold;background:#e2e8f0;padding:4px 8px;border:1px solid #000;border-bottom:none;">BAHAGIAN A : MAKLUMAT PEMOHON</div>
+                <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:12px;">
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px;width:25%;font-weight:bold;">1. Nama Pegawai</td>
+                        <td style="border:1px solid #000;padding:4px;width:25%;">${c.nama || "-"}</td>
+                        <td style="border:1px solid #000;padding:4px;width:25%;font-weight:bold;">2. No. Kad Pengenalan</td>
+                        <td style="border:1px solid #000;padding:4px;width:25%;">${c.kp || "-"}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">3. Jawatan</td>
+                        <td style="border:1px solid #000;padding:4px;">${c.jawatan || "-"}</td>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">4. Unit / Tempat Bertugas</td>
+                        <td style="border:1px solid #000;padding:4px;">${c.unit || "-"}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">5. Hospital / Klinik</td>
+                        <td style="border:1px solid #000;padding:4px;">${c.hospital || "-"}</td>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">6. E-mel &amp; No. Tel</td>
+                        <td style="border:1px solid #000;padding:4px;">${c.email || "-"} / ${c.tel || "-"}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">8. Lokasi Lokum</td>
+                        <td style="border:1px solid #000;padding:4px;">${c.lokasi || "-"}</td>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">9. Bank &amp; No. Akaun</td>
+                        <td style="border:1px solid #000;padding:4px;">${c.bank || "-"}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">10. Bulan / Tahun Tuntutan</td>
+                        <td colspan="3" style="border:1px solid #000;padding:4px;font-weight:bold;">${c.bulan} ${c.tahun}</td>
+                    </tr>
+                </table>
+
+                <div style="font-size:11px;font-weight:bold;background:#e2e8f0;padding:4px 8px;border:1px solid #000;border-bottom:none;">BAHAGIAN B : BUTIRAN TUNTUTAN</div>
+                <table style="width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:14px;">
+                    <thead>
+                        <tr style="background:#f1f5f9;">
+                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Bil.</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Tarikh</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Hari</th>
+                            <th colspan="2" style="border:1px solid #000;padding:4px;">Waktu Kerja Hakiki</th>
+                            <th colspan="2" style="border:1px solid #000;padding:4px;">Waktu Tuntutan Lokum</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Jumlah Jam</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Kadar (RM)</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Amaun (RM)</th>
+                        </tr>
+                        <tr style="background:#f1f5f9;">
+                            <th style="border:1px solid #000;padding:3px;">Masuk</th>
+                            <th style="border:1px solid #000;padding:3px;">Keluar</th>
+                            <th style="border:1px solid #000;padding:3px;">Masuk</th>
+                            <th style="border:1px solid #000;padding:3px;">Keluar</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                    <tfoot>
+                        <tr style="font-weight:bold;background:#f8fafc;">
+                            <td colspan="7" style="border:1px solid #000;padding:5px;text-align:right;">JUMLAH KESELURUHAN:</td>
+                            <td style="border:1px solid #000;padding:5px;text-align:right;">${Number(c.totalHours || 0).toFixed(2)}</td>
+                            <td style="border:1px solid #000;padding:5px;"></td>
+                            <td style="border:1px solid #000;padding:5px;text-align:right;">RM ${Number(c.totalAmount || 0).toFixed(2)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div style="border:1px solid #000;padding:10px;margin-bottom:10px;font-size:10px;">
+                    <div style="font-weight:bold;margin-bottom:4px;">BAHAGIAN C : PERAKUAN PEMOHON</div>
+                    <p style="margin:0 0 18px;line-height:1.45;">Saya mengaku bahawa saya tidak menerima sebarang elaun atau bayaran lain atas tugas atas panggilan (on-call) bagi tempoh yang sama dengan tuntutan ini. Semua butiran tuntutan yang saya nyatakan di atas adalah tepat dan benar dan saya bertanggungjawab terhadap semua maklumat yang dinyatakan.</p>
+                    <div style="display:flex;justify-content:space-between;margin-top:24px;">
+                        <div>Tandatangan: ___________________________<br>Nama: <strong>${c.nama || ""}</strong></div>
+                        <div>Tarikh: <strong>${c.tarikhAkuan || "________________"}</strong></div>
+                    </div>
+                </div>
+
+                <div style="border:1px solid #000;padding:10px;font-size:10px;">
+                    <div style="font-weight:bold;margin-bottom:4px;">BAHAGIAN D : PENGESAHAN KETUA JABATAN</div>
+                    <p style="margin:0 0 18px;line-height:1.45;">Dengan ini saya mengesahkan bahawa pegawai ini dikehendaki menjalankan tugas di Jabatan Kecemasan Hospital selepas waktu pejabat dan telah menjalankan tugasnya sepertimana tuntutan tersebut. Tuntutan dan dokumen yang disertakan adalah benar dan tepat.</p>
+                    <div style="display:flex;justify-content:space-between;margin-top:28px;">
+                        <div>Tandatangan &amp; Cop Rasmi:<br><br>___________________________<br>Nama &amp; Jawatan:</div>
+                        <div>Tarikh: ________________</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function triggerPrint() {
+            window.print();
+            showToast("Jika dialog pencetak tidak keluar, klik butang hijau Muat Turun Borang (HTML).", "info");
+        }
+
+        function downloadPrintableForm() {
+            const content = document.getElementById("print-sheet").innerHTML;
+            const htmlDoc = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Borang Tuntutan Lokum Johor 2026</title>
+                <style>body{font-family:Arial,sans-serif;padding:20px;color:#000;} .wrap{max-width:210mm;margin:auto;} @media print{.no-print{display:none;}}</style></head>
+                <body><div class="no-print" style="text-align:right;margin-bottom:12px;">
+                <button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Cetak / Simpan PDF (A4)</button></div>
+                <div class="wrap">${content}</div></body></html>`;
+            const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `Borang_eLokum_${(currentPrintClaim && currentPrintClaim.id) || "2026"}.html`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast("Borang HTML berjaya dimuat turun. Buka fail tersebut untuk cetak / simpan PDF.", "success");
+        }
+
+        /* ==================== SENARAI & ADMIN ==================== */
+        function renderHistoryTable() {
+            const claims = getVisibleClaims();
+            document.getElementById("history-table-body").innerHTML = claims.length ? claims.map(c => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-2.5"><p class="font-bold text-johor-blue">${c.id}</p><p class="text-[10px] text-slate-500">${c.bulan} ${c.tahun}</p></td>
+                    <td class="p-2.5">${c.lokasi || c.hospital || "-"}</td>
+                    <td class="p-2.5 text-right font-mono">${Number(c.totalHours || 0).toFixed(2)}</td>
+                    <td class="p-2.5 text-right font-mono font-bold text-johor-blue">${Number(c.totalAmount || 0).toFixed(2)}</td>
+                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${statusBadgeClass(c.status)}">${c.status}</span></td>
+                    <td class="p-2.5 text-center">
+                        <button type="button" onclick="openPrintPreviewById('${c.id}')" class="px-2 py-1 bg-blue-50 text-johor-blue rounded font-semibold hover:bg-blue-100">Pratonton</button>
+                    </td>
+                </tr>
+            `).join("") : `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tiada rekod tuntutan ditemui.</td></tr>`;
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                state.settings.logoData = e.target.result;
+                persistState();
+                applyBranding();
+                showToast("Logo jabatan berjaya dikemas kini.", "success");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveSettings() {
+            state.settings.deptName = document.getElementById("set-dept-name").value.trim() || "Jabatan Kesihatan Negeri Johor";
+            state.settings.rateDoctor = Number(document.getElementById("set-rate-doc").value || 80);
+            state.settings.rateOther = Number(document.getElementById("set-rate-other").value || 40);
+            state.settings.googleSheetUrl = document.getElementById("set-gsheet-url").value.trim();
+
+            const jLines = document.getElementById("set-jawatan-list").value.split("\n").map(s => s.trim()).filter(Boolean);
+            const lLines = document.getElementById("set-lokasi-list").value.split("\n").map(s => s.trim()).filter(Boolean);
+            if (jLines.length) state.settings.jawatanList = jLines;
+            if (lLines.length) state.settings.lokasiList = lLines;
+
+            persistState();
+            applyBranding();
+            populateDropdowns();
+            populateReportFilters();
+            showToast("Tetapan sistem & senarai dropdown berjaya disimpan.", "success");
+        }
+
+        function renderAdminTable() {
+            const q = (document.getElementById("admin-search").value || "").toLowerCase();
+            const filtered = state.claims.filter(c =>
+                (c.nama || "").toLowerCase().includes(q) ||
+                (c.lokasi || "").toLowerCase().includes(q) ||
+                (c.hospital || "").toLowerCase().includes(q) ||
+                (c.id || "").toLowerCase().includes(q)
+            );
+            document.getElementById("admin-table-body").innerHTML = filtered.length ? filtered.map(c => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-2.5"><p class="font-bold text-johor-blue">${c.id}</p><p class="text-[11px] font-semibold">${c.nama || "-"}</p></td>
+                    <td class="p-2.5"><p>${c.jawatan || "-"}</p><p class="text-[10px] text-slate-500">${c.lokasi || c.hospital || "-"}</p></td>
+                    <td class="p-2.5 text-right font-mono font-bold text-johor-blue">${Number(c.totalAmount || 0).toFixed(2)}</td>
+                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${statusBadgeClass(c.status)}">${c.status}</span></td>
+                    <td class="p-2.5 text-center whitespace-nowrap space-x-1">
+                        <button type="button" onclick="openPrintPreviewById('${c.id}')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-semibold">Lihat</button>
+                        <button type="button" onclick="updateClaimStatus('${c.id}','Diluluskan')" class="px-2 py-1 bg-emerald-100 text-emerald-800 hover:bg-emerald-200 rounded font-semibold">Lulus</button>
+                        <button type="button" onclick="updateClaimStatus('${c.id}','Dikembalikan untuk Pembetulan')" class="px-2 py-1 bg-red-100 text-red-800 hover:bg-red-200 rounded font-semibold">Kembalikan</button>
+                    </td>
+                </tr>
+            `).join("") : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Tiada tuntutan ditemui.</td></tr>`;
+        }
+
         function updateClaimStatus(id, newStatus) {
             const c = state.claims.find(x => x.id === id);
             if (!c) return;
@@ -203,28 +1504,21 @@
             renderAdminTable();
             renderMonthlyReport();
             showToast(`Status ${id} dikemas kini kepada "${newStatus}".`, "success");
-            if (state.settings.googleSheetUrl) {
-                pushClaimToGoogleSheets(c);
-            }
+            pushClaimToGoogleSheets(c);
         }
 
-        /* ==================== LAPORAN TERPERINCI BULANAN ADMIN ==================== */
+        /* ==================== LAPORAN TERPERINCI BULANAN ==================== */
         function populateReportFilters() {
             const bSel = document.getElementById("rep-bulan");
             if (bSel && !bSel.options.length) {
-                bSel.innerHTML = `<option value="SEMUA">Semua Bulan</option>` +
-                    BULAN_LIST.map(b => `<option value="${b}">${b}</option>`).join("");
+                bSel.innerHTML = `<option value="SEMUA">Semua Bulan</option>` + BULAN_LIST.map(b => `<option value="${b}">${b}</option>`).join("");
             }
             const hSel = document.getElementById("rep-hospital");
             if (hSel) {
-                const currentVal = hSel.value || "SEMUA";
-                const allHosp = Array.from(new Set([
-                    ...getLokasiOptions(),
-                    ...state.claims.map(c => c.lokasi || c.hospital).filter(Boolean)
-                ])).sort();
-                hSel.innerHTML = `<option value="SEMUA">Semua Hospital / Lokasi</option>` +
-                    allHosp.map(h => `<option value="${h}">${h}</option>`).join("");
-                if ([...hSel.options].some(o => o.value === currentVal)) hSel.value = currentVal;
+                const cur = hSel.value || "SEMUA";
+                const allHosp = Array.from(new Set([...getLokasiOptions(), ...state.claims.map(c => c.lokasi || c.hospital).filter(Boolean)])).sort();
+                hSel.innerHTML = `<option value="SEMUA">Semua Hospital / Lokasi</option>` + allHosp.map(h => `<option value="${h}">${h}</option>`).join("");
+                if ([...hSel.options].some(o => o.value === cur)) hSel.value = cur;
             }
         }
 
@@ -233,203 +1527,94 @@
             const tahun = Number(document.getElementById("rep-tahun")?.value || 2026);
             const hospital = document.getElementById("rep-hospital")?.value || "SEMUA";
             const status = document.getElementById("rep-status")?.value || "SEMUA";
-
             return state.claims.filter(c => {
-                const matchBulan = bulan === "SEMUA" || c.bulan === bulan;
-                const matchTahun = !tahun || Number(c.tahun) === tahun;
-                const claimHosp = c.lokasi || c.hospital || "";
-                const matchHosp = hospital === "SEMUA" || claimHosp === hospital || (c.hospital || "") === hospital;
-                const matchStatus = status === "SEMUA" || c.status === status;
-                return matchBulan && matchTahun && matchHosp && matchStatus;
+                const okB = bulan === "SEMUA" || c.bulan === bulan;
+                const okT = !tahun || Number(c.tahun) === tahun;
+                const ch = c.lokasi || c.hospital || "";
+                const okH = hospital === "SEMUA" || ch === hospital || (c.hospital || "") === hospital;
+                const okS = status === "SEMUA" || c.status === status;
+                return okB && okT && okH && okS;
             });
         }
 
         function renderMonthlyReport() {
-            const kpiWrap = document.getElementById("rep-kpi-wrap");
-            if (!kpiWrap) return;
-
+            const kpi = document.getElementById("rep-kpi-wrap");
+            if (!kpi) return;
             const filtered = getFilteredMonthlyClaims();
-            const uniqueOfficers = new Set(filtered.map(c => (c.ownerEmail || c.email || c.nama || "").toLowerCase())).size;
-            const totalHours = filtered.reduce((s, c) => s + Number(c.totalHours || 0), 0);
-            const totalAmount = filtered.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
-
-            kpiWrap.innerHTML = `
-                <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100">
-                    <p class="text-[11px] font-medium text-slate-600">Jumlah Tuntutan</p>
-                    <p class="text-lg font-extrabold text-johor-blue mt-0.5">${filtered.length}</p>
-                </div>
-                <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
-                    <p class="text-[11px] font-medium text-slate-600">Bil. Pegawai</p>
-                    <p class="text-lg font-extrabold text-indigo-800 mt-0.5">${uniqueOfficers}</p>
-                </div>
-                <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
-                    <p class="text-[11px] font-medium text-slate-600">Jumlah Jam Lokum</p>
-                    <p class="text-lg font-extrabold text-amber-800 mt-0.5">${totalHours.toFixed(2)}</p>
-                </div>
-                <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
-                    <p class="text-[11px] font-medium text-slate-600">Jumlah Amaun (RM)</p>
-                    <p class="text-lg font-extrabold text-emerald-700 mt-0.5">RM ${totalAmount.toFixed(2)}</p>
-                </div>
+            const officers = new Set(filtered.map(c => (c.ownerEmail || c.email || c.nama || "").toLowerCase())).size;
+            const hrs = filtered.reduce((s, c) => s + Number(c.totalHours || 0), 0);
+            const amt = filtered.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
+            kpi.innerHTML = `
+                <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100"><p class="text-[11px] font-medium text-slate-600">Jumlah Tuntutan</p><p class="text-lg font-extrabold text-johor-blue mt-0.5">${filtered.length}</p></div>
+                <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100"><p class="text-[11px] font-medium text-slate-600">Bil. Pegawai</p><p class="text-lg font-extrabold text-indigo-800 mt-0.5">${officers}</p></div>
+                <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100"><p class="text-[11px] font-medium text-slate-600">Jumlah Jam</p><p class="text-lg font-extrabold text-amber-800 mt-0.5">${hrs.toFixed(2)}</p></div>
+                <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100"><p class="text-[11px] font-medium text-slate-600">Jumlah Amaun (RM)</p><p class="text-lg font-extrabold text-emerald-700 mt-0.5">RM ${amt.toFixed(2)}</p></div>
             `;
 
-            // Pecahan mengikut Kategori (Jawatan)
-            const catMap = {};
+            const catMap = {}, hospMap = {};
             filtered.forEach(c => {
-                const key = c.jawatan || "Tidak Dinyatakan";
-                if (!catMap[key]) catMap[key] = { count: 0, hours: 0, amount: 0 };
-                catMap[key].count++;
-                catMap[key].hours += Number(c.totalHours || 0);
-                catMap[key].amount += Number(c.totalAmount || 0);
+                const ck = c.jawatan || "Tidak Dinyatakan";
+                const hk = c.lokasi || c.hospital || "Tidak Dinyatakan";
+                if (!catMap[ck]) catMap[ck] = { count: 0, hours: 0, amount: 0 };
+                if (!hospMap[hk]) hospMap[hk] = { count: 0, hours: 0, amount: 0 };
+                catMap[ck].count++; catMap[ck].hours += Number(c.totalHours || 0); catMap[ck].amount += Number(c.totalAmount || 0);
+                hospMap[hk].count++; hospMap[hk].hours += Number(c.totalHours || 0); hospMap[hk].amount += Number(c.totalAmount || 0);
             });
-            const catBody = document.getElementById("rep-by-category");
-            const catEntries = Object.entries(catMap).sort((a, b) => b[1].amount - a[1].amount);
-            catBody.innerHTML = catEntries.length ? catEntries.map(([k, v]) => `
-                <tr class="hover:bg-slate-50">
-                    <td class="p-2 font-medium text-slate-800">${k}</td>
-                    <td class="p-2 text-center">${v.count}</td>
-                    <td class="p-2 text-right font-mono">${v.hours.toFixed(2)}</td>
-                    <td class="p-2 text-right font-mono font-bold text-johor-blue">${v.amount.toFixed(2)}</td>
-                </tr>
-            `).join("") : `<tr><td colspan="4" class="p-3 text-center text-slate-400">Tiada rekod bagi penapis yang dipilih.</td></tr>`;
 
-            // Pecahan mengikut Hospital / Lokasi Lokum
-            const hospMap = {};
-            filtered.forEach(c => {
-                const key = c.lokasi || c.hospital || "Tidak Dinyatakan";
-                if (!hospMap[key]) hospMap[key] = { count: 0, hours: 0, amount: 0 };
-                hospMap[key].count++;
-                hospMap[key].hours += Number(c.totalHours || 0);
-                hospMap[key].amount += Number(c.totalAmount || 0);
-            });
-            const hospBody = document.getElementById("rep-by-hospital");
-            const hospEntries = Object.entries(hospMap).sort((a, b) => b[1].amount - a[1].amount);
-            hospBody.innerHTML = hospEntries.length ? hospEntries.map(([k, v]) => `
-                <tr class="hover:bg-slate-50">
-                    <td class="p-2 font-medium text-slate-800">${k}</td>
-                    <td class="p-2 text-center">${v.count}</td>
-                    <td class="p-2 text-right font-mono">${v.hours.toFixed(2)}</td>
-                    <td class="p-2 text-right font-mono font-bold text-johor-blue">${v.amount.toFixed(2)}</td>
-                </tr>
-            `).join("") : `<tr><td colspan="4" class="p-3 text-center text-slate-400">Tiada rekod bagi penapis yang dipilih.</td></tr>`;
+            document.getElementById("rep-by-category").innerHTML = Object.entries(catMap).length
+                ? Object.entries(catMap).map(([k, v]) => `<tr><td class="p-2 font-medium">${k}</td><td class="p-2 text-center">${v.count}</td><td class="p-2 text-right font-mono">${v.hours.toFixed(2)}</td><td class="p-2 text-right font-mono font-bold text-johor-blue">${v.amount.toFixed(2)}</td></tr>`).join("")
+                : `<tr><td colspan="4" class="p-3 text-center text-slate-400">Tiada rekod.</td></tr>`;
 
-            // Senarai Nama Terperinci
-            const namesBody = document.getElementById("rep-names-body");
-            namesBody.innerHTML = filtered.length ? filtered.map((c, idx) => `
-                <tr class="hover:bg-slate-50">
-                    <td class="p-2 text-center text-slate-500">${idx + 1}</td>
-                    <td class="p-2 font-semibold text-slate-800">${c.nama || "-"}</td>
-                    <td class="p-2 text-slate-700">${c.jawatan || "-"}</td>
-                    <td class="p-2 text-slate-700">${c.lokasi || c.hospital || "-"}</td>
-                    <td class="p-2 text-center">${c.bulan} ${c.tahun}</td>
-                    <td class="p-2 text-right font-mono">${Number(c.totalHours || 0).toFixed(2)}</td>
-                    <td class="p-2 text-right font-mono font-bold text-johor-blue">${Number(c.totalAmount || 0).toFixed(2)}</td>
-                    <td class="p-2 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${statusBadgeClass(c.status)}">${c.status}</span></td>
-                </tr>
-            `).join("") : `<tr><td colspan="8" class="p-3 text-center text-slate-400">Tiada senarai pegawai bagi penapis yang dipilih.</td></tr>`;
+            document.getElementById("rep-by-hospital").innerHTML = Object.entries(hospMap).length
+                ? Object.entries(hospMap).map(([k, v]) => `<tr><td class="p-2 font-medium">${k}</td><td class="p-2 text-center">${v.count}</td><td class="p-2 text-right font-mono">${v.hours.toFixed(2)}</td><td class="p-2 text-right font-mono font-bold text-johor-blue">${v.amount.toFixed(2)}</td></tr>`).join("")
+                : `<tr><td colspan="4" class="p-3 text-center text-slate-400">Tiada rekod.</td></tr>`;
+
+            document.getElementById("rep-names-body").innerHTML = filtered.length
+                ? filtered.map((c, i) => `<tr><td class="p-2 text-center">${i + 1}</td><td class="p-2 font-semibold">${c.nama || "-"}</td><td class="p-2">${c.jawatan || "-"}</td><td class="p-2">${c.lokasi || c.hospital || "-"}</td><td class="p-2 text-center">${c.bulan} ${c.tahun}</td><td class="p-2 text-right font-mono">${Number(c.totalHours || 0).toFixed(2)}</td><td class="p-2 text-right font-mono font-bold text-johor-blue">${Number(c.totalAmount || 0).toFixed(2)}</td><td class="p-2 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${statusBadgeClass(c.status)}">${c.status}</span></td></tr>`).join("")
+                : `<tr><td colspan="8" class="p-3 text-center text-slate-400">Tiada senarai pegawai.</td></tr>`;
         }
 
         function exportMonthlyReportExcel() {
             const filtered = getFilteredMonthlyClaims();
-            if (!filtered.length) {
-                showToast("Tiada data untuk dieksport bagi penapis ini.", "warning");
-                return;
-            }
+            if (!filtered.length) { showToast("Tiada data untuk dieksport.", "warning"); return; }
             const bulan = document.getElementById("rep-bulan").value;
             const tahun = document.getElementById("rep-tahun").value;
-
-            const detailRows = filtered.map((c, i) => ({
-                "Bil.": i + 1,
-                "ID Tuntutan": c.id,
-                "Nama Pegawai": c.nama,
-                "Kategori / Jawatan": c.jawatan,
-                "Hospital / Lokasi Lokum": c.lokasi || c.hospital,
-                "Bulan": c.bulan,
-                "Tahun": c.tahun,
-                "Jumlah Jam": Number(c.totalHours || 0),
-                "Amaun (RM)": Number(c.totalAmount || 0),
-                "Status": c.status
-            }));
-
-            const catMap = {};
-            const hospMap = {};
+            const catMap = {}, hospMap = {};
             filtered.forEach(c => {
-                const cat = c.jawatan || "Tidak Dinyatakan";
-                const hosp = c.lokasi || c.hospital || "Tidak Dinyatakan";
-                if (!catMap[cat]) catMap[cat] = { count: 0, hours: 0, amount: 0 };
-                if (!hospMap[hosp]) hospMap[hosp] = { count: 0, hours: 0, amount: 0 };
-                catMap[cat].count++; catMap[cat].hours += Number(c.totalHours || 0); catMap[cat].amount += Number(c.totalAmount || 0);
-                hospMap[hosp].count++; hospMap[hosp].hours += Number(c.totalHours || 0); hospMap[hosp].amount += Number(c.totalAmount || 0);
+                const ck = c.jawatan || "Tidak Dinyatakan", hk = c.lokasi || c.hospital || "Tidak Dinyatakan";
+                if (!catMap[ck]) catMap[ck] = { count: 0, hours: 0, amount: 0 };
+                if (!hospMap[hk]) hospMap[hk] = { count: 0, hours: 0, amount: 0 };
+                catMap[ck].count++; catMap[ck].hours += Number(c.totalHours || 0); catMap[ck].amount += Number(c.totalAmount || 0);
+                hospMap[hk].count++; hospMap[hk].hours += Number(c.totalHours || 0); hospMap[hk].amount += Number(c.totalAmount || 0);
             });
-
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows), "Senarai Nama");
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-                Object.entries(catMap).map(([k, v]) => ({ "Kategori / Jawatan": k, "Bil. Tuntutan": v.count, "Jumlah Jam": v.hours, "Jumlah Amaun (RM)": v.amount }))
-            ), "Ikut Kategori");
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-                Object.entries(hospMap).map(([k, v]) => ({ "Hospital / Lokasi": k, "Bil. Tuntutan": v.count, "Jumlah Jam": v.hours, "Jumlah Amaun (RM)": v.amount }))
-            ), "Ikut Hospital");
-
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filtered.map((c, i) => ({ "Bil.": i + 1, "ID": c.id, "Nama Pegawai": c.nama, "Kategori": c.jawatan, "Hospital / Lokasi": c.lokasi || c.hospital, "Bulan": c.bulan, "Tahun": c.tahun, "Jam": c.totalHours, "Amaun (RM)": c.totalAmount, "Status": c.status }))), "Senarai Nama");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.entries(catMap).map(([k, v]) => ({ "Kategori": k, "Bil.": v.count, "Jam": v.hours, "Amaun (RM)": v.amount }))), "Ikut Kategori");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.entries(hospMap).map(([k, v]) => ({ "Hospital / Lokasi": k, "Bil.": v.count, "Jam": v.hours, "Amaun (RM)": v.amount }))), "Ikut Hospital");
             XLSX.writeFile(wb, `Laporan_Bulanan_eLokum_${bulan}_${tahun}.xlsx`);
-            showToast(`Laporan bulanan (${bulan} ${tahun}) berjaya dieksport ke Excel.`, "success");
+            showToast("Laporan Excel berjaya dimuat turun.", "success");
         }
 
         function printMonthlyReport() {
             const filtered = getFilteredMonthlyClaims();
             const bulan = document.getElementById("rep-bulan").value;
             const tahun = document.getElementById("rep-tahun").value;
-            const hosp = document.getElementById("rep-hospital").value;
-            const status = document.getElementById("rep-status").value;
-
-            const totalHours = filtered.reduce((s, c) => s + Number(c.totalHours || 0), 0);
-            const totalAmount = filtered.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
-
-            const rowsHtml = filtered.map((c, i) => `
-                <tr>
-                    <td style="border:1px solid #333;padding:6px;text-align:center;">${i + 1}</td>
-                    <td style="border:1px solid #333;padding:6px;">${c.nama || "-"}</td>
-                    <td style="border:1px solid #333;padding:6px;">${c.jawatan || "-"}</td>
-                    <td style="border:1px solid #333;padding:6px;">${c.lokasi || c.hospital || "-"}</td>
-                    <td style="border:1px solid #333;padding:6px;text-align:center;">${c.bulan} ${c.tahun}</td>
-                    <td style="border:1px solid #333;padding:6px;text-align:right;">${Number(c.totalHours || 0).toFixed(2)}</td>
-                    <td style="border:1px solid #333;padding:6px;text-align:right;">${Number(c.totalAmount || 0).toFixed(2)}</td>
-                    <td style="border:1px solid #333;padding:6px;text-align:center;">${c.status}</td>
-                </tr>
-            `).join("");
-
-            const htmlDoc = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Laporan Bulanan e-Lokum</title>
-                <style>body{font-family:Arial,sans-serif;padding:24px;color:#000;} table{width:100%;border-collapse:collapse;font-size:12px;} @media print{.no-print{display:none;}}</style></head>
-                <body>
-                    <div class="no-print" style="text-align:right;margin-bottom:12px;">
-                        <button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Cetak / Simpan PDF</button>
-                    </div>
-                    <h2 style="margin:0;">LAPORAN TERPERINCI BULANAN e-LOKUM JOHOR</h2>
-                    <p style="font-size:12px;margin:4px 0 16px;">${state.settings.deptName} | Bulan: <strong>${bulan} ${tahun}</strong> | Hospital: <strong>${hosp}</strong> | Status: <strong>${status}</strong></p>
-                    <table>
-                        <thead><tr style="background:#f1f5f9;">
-                            <th style="border:1px solid #333;padding:6px;">Bil.</th>
-                            <th style="border:1px solid #333;padding:6px;text-align:left;">Nama Pegawai</th>
-                            <th style="border:1px solid #333;padding:6px;text-align:left;">Kategori / Jawatan</th>
-                            <th style="border:1px solid #333;padding:6px;text-align:left;">Hospital / Lokasi Lokum</th>
-                            <th style="border:1px solid #333;padding:6px;">Bulan</th>
-                            <th style="border:1px solid #333;padding:6px;text-align:right;">Jam</th>
-                            <th style="border:1px solid #333;padding:6px;text-align:right;">Amaun (RM)</th>
-                            <th style="border:1px solid #333;padding:6px;">Status</th>
-                        </tr></thead>
-                        <tbody>${rowsHtml || '<tr><td colspan="8" style="border:1px solid #333;padding:12px;text-align:center;">Tiada rekod.</td></tr>'}</tbody>
-                        <tfoot><tr style="font-weight:bold;background:#f1f5f9;">
-                            <td colspan="5" style="border:1px solid #333;padding:6px;text-align:right;">JUMLAH KESELURUHAN:</td>
-                            <td style="border:1px solid #333;padding:6px;text-align:right;">${totalHours.toFixed(2)}</td>
-                            <td style="border:1px solid #333;padding:6px;text-align:right;">RM ${totalAmount.toFixed(2)}</td>
-                            <td style="border:1px solid #333;padding:6px;"></td>
-                        </tr></tfoot>
-                    </table>
-                </body></html>`;
+            const hrs = filtered.reduce((s, c) => s + Number(c.totalHours || 0), 0);
+            const amt = filtered.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
+            const rows = filtered.map((c, i) => `<tr><td style="border:1px solid #333;padding:6px;text-align:center;">${i+1}</td><td style="border:1px solid #333;padding:6px;">${c.nama||"-"}</td><td style="border:1px solid #333;padding:6px;">${c.jawatan||"-"}</td><td style="border:1px solid #333;padding:6px;">${c.lokasi||c.hospital||"-"}</td><td style="border:1px solid #333;padding:6px;text-align:right;">${Number(c.totalHours||0).toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:right;">${Number(c.totalAmount||0).toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:center;">${c.status}</td></tr>`).join("");
+            const htmlDoc = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Laporan Bulanan</title><style>body{font-family:Arial,sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;font-size:12px;}@media print{.no-print{display:none;}}</style></head><body><div class="no-print" style="text-align:right;margin-bottom:10px;"><button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer;">Cetak / PDF</button></div><h2>LAPORAN BULANAN e-LOKUM JOHOR (${bulan} ${tahun})</h2><table><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #333;padding:6px;">Bil.</th><th style="border:1px solid #333;padding:6px;">Nama</th><th style="border:1px solid #333;padding:6px;">Jawatan</th><th style="border:1px solid #333;padding:6px;">Hospital/Lokasi</th><th style="border:1px solid #333;padding:6px;">Jam</th><th style="border:1px solid #333;padding:6px;">Amaun (RM)</th><th style="border:1px solid #333;padding:6px;">Status</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="font-weight:bold;"><td colspan="4" style="border:1px solid #333;padding:6px;text-align:right;">JUMLAH:</td><td style="border:1px solid #333;padding:6px;text-align:right;">${hrs.toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:right;">RM ${amt.toFixed(2)}</td><td style="border:1px solid #333;padding:6px;"></td></tr></tfoot></table></body></html>`;
             const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8;" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
             a.download = `Laporan_Bulanan_eLokum_${bulan}_${tahun}.html`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            showToast(`Laporan sedia dicetak dimuat turun sebagai fail HTML.`, "success");
+            document.body.appendChild(a); a.click(); a.remove();
+            showToast("Laporan bulanan sedia dicetak telah dimuat turun.", "success");
+        }
+
+        /* ==================== MULA ==================== */
+        populateDropdowns();
+        if (state.user) enterApp();
+        lucide.createIcons();
+    </script>
+</body>
+</html>
