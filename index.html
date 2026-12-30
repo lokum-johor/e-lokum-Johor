@@ -914,6 +914,37 @@
         }
 
         /* ==================== GOOGLE SHEETS SYNC ==================== */
+        function getVisibleClaims() {
+            if (!state.user) return [];
+            const email = String(state.user.email || "").toLowerCase();
+            const isAdmin = state.user.role === "admin" || email === ADMIN_EMAIL;
+            if (isAdmin) return state.claims;
+            return state.claims.filter(c => String(c.ownerEmail || c.email || "").toLowerCase() === email);
+        }
+
+        async function syncFromGoogleSheets() {
+            if (!state.settings.googleSheetUrl || !state.user) return;
+            try {
+                const url = `${state.settings.googleSheetUrl}?email=${encodeURIComponent(state.user.email || "")}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.status === "ok" && Array.isArray(data.claims)) {
+                    state.claims = data.claims;
+                    persistState();
+                    renderDashboard();
+                    renderHistoryTable();
+                    if (state.user.role === "admin" || (state.user.email || "").toLowerCase() === ADMIN_EMAIL) {
+                        populateReportFilters();
+                        renderMonthlyReport();
+                        renderAdminTable();
+                    }
+                    showToast("Data berjaya disegerakkan dengan Google Sheets.", "success");
+                }
+            } catch (err) {
+                showToast("Gagal menarik data daripada Google Sheets.", "error");
+            }
+        }
+
         async function pushClaimToGoogleSheets(claim) {
             if (!state.settings.googleSheetUrl) return;
             try {
@@ -937,25 +968,135 @@
         window.deleteClaimById = function(id) {
             const c = state.claims.find(x => x.id === id);
             if (!c) return;
-            const isDraft = c.status === "Draf";
+            const actionLabel = c.status === "Draf" ? "memadam draf" : "membatalkan tuntutan";
             openConfirmModal(
-                isDraft ? "Padam Draf Tuntutan" : "Batalkan Tuntutan",
-                `Adakah anda pasti mahu ${isDraft ? "memadam draf" : "membatalkan dan memadam"} tuntutan ${c.id} (${c.bulan} ${c.tahun})? Tindakan ini tidak boleh diundur.`,
+                "Pengesahan Padam / Batal",
+                `Adakah anda pasti mahu ${actionLabel} ${c.id} (${c.bulan} ${c.tahun})? Rekod ini akan dibuang daripada senarai dan Google Sheets.`,
                 async () => {
                     state.claims = state.claims.filter(x => x.id !== id);
                     if (state.activeClaimId === id) state.activeClaimId = null;
                     persistState();
                     renderDashboard();
                     renderHistoryTable();
-                    if (state.user && (state.user.role === "admin" || state.user.email.toLowerCase() === ADMIN_EMAIL)) {
-                        renderAdminTable();
+                    if (state.user && (state.user.role === "admin" || (state.user.email || "").toLowerCase() === ADMIN_EMAIL)) {
                         renderMonthlyReport();
+                        renderAdminTable();
                     }
                     await deleteClaimFromGoogleSheets(id);
-                    showToast(`Tuntutan ${id} telah ${isDraft ? "dipadam" : "dibatalkan"}.`, "success");
+                    showToast(`Tuntutan ${id} telah berjaya dipadam / dibatalkan.`, "success");
                 }
             );
         };
+
+        window.editClaimById = function(id) {
+            const c = state.claims.find(x => x.id === id);
+            if (!c) return;
+            state.activeClaimId = c.id;
+            document.getElementById("a-nama").value = c.nama || "";
+            document.getElementById("a-kp").value = c.kp || "";
+            document.getElementById("a-jawatan").value = c.jawatan || getJawatanOptions()[0];
+            document.getElementById("a-unit").value = c.unit || "";
+            document.getElementById("a-hospital").value = c.hospital || "";
+            document.getElementById("a-email").value = c.email || c.ownerEmail || "";
+            document.getElementById("a-tel").value = c.tel || "";
+            document.getElementById("a-lokasi").value = c.lokasi || getLokasiOptions()[0];
+            document.getElementById("a-bank").value = c.bank || "";
+            document.getElementById("a-bulan").value = c.bulan || BULAN_LIST[new Date().getMonth()];
+            document.getElementById("a-tahun").value = c.tahun || 2026;
+            document.getElementById("c-tarikh").value = c.tarikhAkuan || new Date().toISOString().split("T")[0];
+            document.getElementById("c-nama-sahkan").value = c.nama || "";
+            document.getElementById("c-agree").checked = false;
+            document.getElementById("form-status-badge").textContent = c.status || "Draf";
+            document.getElementById("chk-first-time").checked = !!c.isFirstTime;
+            state.activeRows = Array.isArray(c.rows) ? JSON.parse(JSON.stringify(c.rows)) : [];
+            state.isFirstTime = !!c.isFirstTime;
+            state.activeChecklist = Array.isArray(c.checklist) && c.checklist.length === CHECKLIST_DOCS.length
+                ? JSON.parse(JSON.stringify(c.checklist))
+                : CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }));
+            renderClaimRows();
+            renderChecklist();
+            validateAllRows();
+            navigate("form");
+            showToast(`Membuka tuntutan ${c.id} untuk disunting.`, "info");
+        };
+
+        function startNewClaim() {
+            state.activeClaimId = null;
+            const u = state.user || {};
+            document.getElementById("a-nama").value = u.nama || "";
+            document.getElementById("a-kp").value = u.kp || "";
+            document.getElementById("a-jawatan").value = u.jawatan || getJawatanOptions()[0];
+            document.getElementById("a-unit").value = u.unit || "";
+            document.getElementById("a-hospital").value = u.hospital || "";
+            document.getElementById("a-email").value = u.email || "";
+            document.getElementById("a-tel").value = u.tel || "";
+            document.getElementById("a-lokasi").value = getLokasiOptions()[0];
+            document.getElementById("a-bank").value = u.bank || "";
+            document.getElementById("a-bulan").value = BULAN_LIST[new Date().getMonth()];
+            document.getElementById("a-tahun").value = new Date().getFullYear();
+            document.getElementById("c-tarikh").value = new Date().toISOString().split("T")[0];
+            document.getElementById("c-nama-sahkan").value = u.nama || "";
+            document.getElementById("c-agree").checked = false;
+            document.getElementById("form-status-badge").textContent = "Draf";
+            document.getElementById("chk-first-time").checked = false;
+            state.isFirstTime = false;
+            state.activeChecklist = CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }));
+            state.activeRows = [];
+            addClaimRow();
+            renderChecklist();
+            validateAllRows();
+            navigate("form");
+        }
+
+        function renderDashboard() {
+            const claims = getVisibleClaims();
+            const total = claims.length;
+            const draft = claims.filter(c => c.status === "Draf").length;
+            const sent = claims.filter(c => c.status === "Dihantar" || c.status === "Dalam Semakan").length;
+            const approved = claims.filter(c => c.status === "Diluluskan").length;
+            const returned = claims.filter(c => c.status === "Dikembalikan untuk Pembetulan").length;
+            const totalAmt = claims.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
+
+            document.getElementById("kpi-cards").innerHTML = [
+                { label: "Jumlah Tuntutan", val: total, color: "text-johor-blue bg-blue-50 border-blue-100" },
+                { label: "Draf", val: draft, color: "text-slate-700 bg-slate-50 border-slate-200" },
+                { label: "Dihantar", val: sent, color: "text-indigo-700 bg-indigo-50 border-indigo-100" },
+                { label: "Diluluskan", val: approved, color: "text-emerald-700 bg-emerald-50 border-emerald-100" },
+                { label: "Dikembalikan", val: returned, color: "text-johor-red bg-red-50 border-red-100" },
+                { label: "Jumlah (RM)", val: totalAmt.toFixed(0), color: "text-amber-800 bg-amber-50 border-amber-100" }
+            ].map(k => `
+                <div class="p-3.5 rounded-2xl border ${k.color}">
+                    <p class="text-[10px] font-semibold opacity-80">${k.label}</p>
+                    <p class="text-lg font-extrabold mt-0.5">${k.val}</p>
+                </div>
+            `).join("");
+
+            document.getElementById("recent-activities").innerHTML = claims.slice(-5).reverse().map(c => `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-bold text-johor-blue truncate">${c.id} • ${c.bulan}</p>
+                        <p class="text-[10px] text-slate-500 truncate">${c.lokasi || c.hospital || "-"}</p>
+                    </div>
+                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-full shrink-0 ${statusBadgeClass(c.status)}">${c.status}</span>
+                </div>
+            `).join("") || `<p class="text-slate-400 text-center py-6">Tiada aktiviti lagi.</p>`;
+
+            const monthlyData = BULAN_LIST.map(b =>
+                claims.filter(c => c.bulan === b).reduce((s, c) => s + Number(c.totalAmount || 0), 0)
+            );
+            const ctx = document.getElementById("monthlyChart");
+            if (ctx) {
+                if (monthlyChartInstance) monthlyChartInstance.destroy();
+                monthlyChartInstance = new Chart(ctx, {
+                    type: "bar",
+                    data: {
+                        labels: BULAN_LIST.map(b => b.slice(0, 3)),
+                        datasets: [{ label: "Amaun (RM)", data: monthlyData, backgroundColor: "#0F294A", borderRadius: 6 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            }
+        }
 
         function timeToMinutes(t) {
             if (!t) return NaN;
