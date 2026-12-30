@@ -26,11 +26,25 @@
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         body { font-family: 'Inter', sans-serif; }
         .print-only { display: none; }
+        @page {
+            size: A4 portrait;
+            margin: 10mm;
+        }
         @media print {
             .no-print { display: none !important; }
             .print-only { display: block !important; }
-            body { background: #fff !important; }
-            #print-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; }
+            html, body { background: #fff !important; width: 210mm; margin: 0 !important; padding: 0 !important; }
+            #print-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                width: 100% !important;
+                max-width: 190mm !important;
+                page-break-inside: avoid;
+            }
+            #print-sheet table { page-break-inside: auto; }
+            #print-sheet tr { page-break-inside: avoid; page-break-after: auto; }
         }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
@@ -331,7 +345,7 @@
                         <!-- SENARAI SEMAK DOKUMEN -->
                         <div class="mt-6">
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-johor-blue bg-blue-50 px-3 py-2 rounded-lg flex-1">Senarai Semak Dokumen Sokongan Wajib</h4>
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-johor-blue bg-blue-50 px-3 py-2 rounded-lg flex-1">Senarai Semak Dokumen Sokongan Wajib (PDF, JPEG, PNG / Kamera)</h4>
                                 <label class="inline-flex items-center gap-2 text-xs font-semibold text-johor-red bg-red-50 border border-red-200 px-3 py-2 rounded-lg cursor-pointer">
                                     <input id="chk-first-time" type="checkbox" onchange="toggleFirstTime(this.checked)" class="rounded text-johor-red">
                                     Pengisian Borang Kali Pertama (Wajib No. 5)
@@ -569,7 +583,7 @@
                             </button>
                         </div>
                     </div>
-                    <div id="print-sheet" class="bg-white p-6 md:p-10 rounded-xl shadow-md border border-slate-200 max-w-[210mm] mx-auto text-black"></div>
+                    <div id="print-sheet" class="bg-white p-5 md:p-8 rounded-xl shadow-md border border-slate-200 w-full max-w-[210mm] mx-auto text-black"></div>
                 </section>
 
                 <!-- 6. VIEW: PANDUAN PENGGUNA -->
@@ -579,8 +593,9 @@
                         <ul class="list-disc pl-5 space-y-2 text-slate-700">
                             <li><strong>Format Masa 24 Jam:</strong> Gunakan format seperti <code>08:00</code>, <code>17:00</code>, atau <code>24:00</code> bagi waktu tamat tepat tengah malam.</li>
                             <li><strong>Kadar Elaun Automatik:</strong> Pegawai Perubatan (<strong>RM80/jam</strong>) dan jawatan lain yang layak (<strong>RM40/jam</strong>).</li>
-                            <li><strong>Dokumen Wajib:</strong> Dokumen <strong>No. 1, 2, 3, dan 4</strong> wajib ditanda dan dimuat naik sebelum butang <strong>Pratonton Cetak</strong> dibuka. Dokumen <strong>No. 5</strong> wajib jika anda menanda kotak <em>Pengisian Borang Kali Pertama</em>.</li>
-                            <li><strong>Cetakan PDF:</strong> Gunakan butang <strong>Muat Turun Borang (HTML)</strong> untuk membuka fail A4 yang bersih di pelayar dan cetak/simpan sebagai PDF.</li>
+                            <li><strong>Simpan Draf &amp; Edit Semula:</strong> Tuntutan yang disimpan sebagai <em>Draf</em> atau <em>Dikembalikan untuk Pembetulan</em> boleh dibuka semula melalui menu <strong>Senarai &amp; Status → Edit</strong>.</li>
+                            <li><strong>Dokumen Wajib:</strong> Dokumen <strong>No. 1, 2, 3, dan 4</strong> wajib ditanda dan dimuat naik (<strong>PDF, JPEG, PNG</strong> atau terus melalui <strong>Kamera</strong> telefon pintar) sebelum butang <strong>Pratonton Cetak</strong> dibuka. Dokumen <strong>No. 5</strong> wajib jika anda menanda kotak <em>Pengisian Borang Kali Pertama</em>.</li>
+                            <li><strong>Cetakan PDF (Fit to A4):</strong> Gunakan butang <strong>Muat Turun Borang (HTML)</strong> untuk membuka fail A4 yang bersih di pelayar dan cetak/simpan sebagai PDF.</li>
                         </ul>
                     </div>
                 </section>
@@ -1015,6 +1030,37 @@
             navigate("form");
         }
 
+        window.editClaimById = function(id) {
+            const c = state.claims.find(x => x.id === id);
+            if (!c) return;
+            state.activeClaimId = c.id;
+            document.getElementById("a-nama").value = c.nama || "";
+            document.getElementById("a-kp").value = c.kp || "";
+            if (c.jawatan) document.getElementById("a-jawatan").value = c.jawatan;
+            document.getElementById("a-unit").value = c.unit || "";
+            document.getElementById("a-hospital").value = c.hospital || "";
+            document.getElementById("a-email").value = c.email || "";
+            document.getElementById("a-tel").value = c.tel || "";
+            if (c.lokasi) document.getElementById("a-lokasi").value = c.lokasi;
+            document.getElementById("a-bank").value = c.bank || "";
+            if (c.bulan) document.getElementById("a-bulan").value = c.bulan;
+            document.getElementById("a-tahun").value = c.tahun || 2026;
+            document.getElementById("c-tarikh").value = c.tarikhAkuan || new Date().toISOString().split("T")[0];
+            document.getElementById("c-nama-sahkan").value = c.nama || "";
+            document.getElementById("c-agree").checked = false;
+            document.getElementById("form-status-badge").textContent = c.status || "Draf";
+            state.isFirstTime = Boolean(c.isFirstTime);
+            document.getElementById("chk-first-time").checked = state.isFirstTime;
+            state.activeChecklist = Array.isArray(c.checklist) && c.checklist.length === CHECKLIST_DOCS.length
+                ? JSON.parse(JSON.stringify(c.checklist))
+                : CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }));
+            state.activeRows = Array.isArray(c.rows) ? JSON.parse(JSON.stringify(c.rows)) : [];
+            renderClaimRows();
+            renderChecklist();
+            navigate("form");
+            showToast(`Draf/Tuntutan ${c.id} dibuka untuk disunting.`, "info");
+        };
+
         function timeToMinutes(t) {
             if (!t) return NaN;
             const m = String(t).trim().match(/^(\d{1,2}):(\d{2})$/);
@@ -1159,6 +1205,12 @@
         function handleDocUpload(idx, event) {
             const file = event.target.files[0];
             if (!file) return;
+            const validTypes = ["application/pdf", "image/jpeg", "image/png"];
+            const validExt = /\.(pdf|jpe?g|png)$/i.test(file.name);
+            if (!validTypes.includes(file.type) && !validExt) {
+                showToast("Format fail tidak disokong. Sila muat naik PDF, JPEG atau PNG sahaja.", "error");
+                return;
+            }
             state.activeChecklist[idx].fileName = file.name;
             state.activeChecklist[idx].checked = true;
             renderChecklist();
@@ -1178,10 +1230,15 @@
                             <input type="checkbox" ${item.checked ? "checked" : ""} onchange="toggleChecklist(${idx}, this.checked)" class="mt-0.5 rounded text-johor-blue">
                             <span><strong>${idx + 1}.</strong> ${doc} ${badge}</span>
                         </label>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span class="text-[10px] ${item.fileName ? "text-emerald-700 font-semibold" : "text-slate-400"} truncate max-w-[140px]">${item.fileName || "Tiada fail"}</span>
-                            <label class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer font-semibold text-[11px]">
-                                Muat Naik <input type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="handleDocUpload(${idx}, event)" class="hidden">
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <span class="text-[10px] ${item.fileName ? "text-emerald-700 font-semibold" : "text-slate-400"} truncate max-w-[130px]">${item.fileName || "Tiada fail"}</span>
+                            <label class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer font-semibold text-[11px] inline-flex items-center gap-1" title="Pilih fail PDF, JPEG atau PNG">
+                                <i data-lucide="upload" class="w-3 h-3"></i> Fail
+                                <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="handleDocUpload(${idx}, event)" class="hidden">
+                            </label>
+                            <label class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-johor-blue border border-blue-200 rounded-lg cursor-pointer font-semibold text-[11px] inline-flex items-center gap-1" title="Ambil gambar terus guna kamera">
+                                <i data-lucide="camera" class="w-3 h-3"></i> Kamera
+                                <input type="file" accept="image/jpeg,image/png,image/*" capture="environment" onchange="handleDocUpload(${idx}, event)" class="hidden">
                             </label>
                         </div>
                     </div>
@@ -1281,9 +1338,9 @@
 
         function getJataJohorMarkup() {
             if (state.settings.logoData) {
-                return `<img src="${state.settings.logoData}" alt="Logo Jabatan" style="width:64px;height:64px;object-fit:contain;">`;
+                return `<img src="${state.settings.logoData}" alt="Logo Jabatan" style="width:60px;height:60px;object-fit:contain;">`;
             }
-            return `<svg viewBox="0 0 100 100" width="62" height="62" xmlns="http://www.w3.org/2000/svg">
+            return `<svg viewBox="0 0 100 100" width="58" height="58" xmlns="http://www.w3.org/2000/svg">
                 <path d="M50 6 L86 18 L86 52 C86 74 68 88 50 95 C32 88 14 74 14 52 L14 18 Z" fill="#0F294A" stroke="#D4AF37" stroke-width="4"/>
                 <path d="M50 14 L78 23 L78 51 C78 68 64 80 50 86 C36 80 22 68 22 51 L22 23 Z" fill="#C8102E"/>
                 <circle cx="50" cy="46" r="16" fill="#fff"/>
@@ -1296,105 +1353,105 @@
         function renderPrintSheet(c) {
             const rowsHtml = (c.rows || []).map((r, i) => `
                 <tr>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${i + 1}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.tarikh || "-"}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${getDayNameMalay(r.tarikh)}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.hakikiIn || "-"}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.hakikiOut || "-"}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.lokumIn || "-"}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:center;">${r.lokumOut || "-"}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:right;">${Number(r.hours || 0).toFixed(2)}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:right;">${Number(r.rate || 0).toFixed(2)}</td>
-                    <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;">${Number(r.amount || 0).toFixed(2)}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${i + 1}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${r.tarikh || "-"}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${getDayNameMalay(r.tarikh)}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${r.hakikiIn || "-"}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${r.hakikiOut || "-"}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${r.lokumIn || "-"}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${r.lokumOut || "-"}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:right;">${Number(r.hours || 0).toFixed(2)}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:right;">${Number(r.rate || 0).toFixed(2)}</td>
+                    <td style="border:1px solid #000;padding:3px 4px;text-align:right;font-weight:bold;">${Number(r.amount || 0).toFixed(2)}</td>
                 </tr>
             `).join("");
 
             document.getElementById("print-sheet").innerHTML = `
-                <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px;">
                     <div>${getJataJohorMarkup()}</div>
                     <div style="flex:1;text-align:center;">
                         <div style="font-size:11px;font-weight:bold;">${state.settings.deptName.toUpperCase()}</div>
-                        <div style="font-size:14px;font-weight:900;margin-top:2px;">BORANG TUNTUTAN ELAUN LOKUM</div>
-                        <div style="font-size:10px;margin-top:2px;">Rujukan: <strong>JGH/LOKUM/SUKBKP/01_2026</strong></div>
+                        <div style="font-size:13px;font-weight:900;margin-top:2px;">BORANG TUNTUTAN ELAUN LOKUM</div>
+                        <div style="font-size:9.5px;margin-top:2px;">Rujukan: <strong>JGH/LOKUM/SUKBKP/01_2026</strong></div>
                     </div>
                 </div>
 
-                <div style="font-size:11px;font-weight:bold;background:#e2e8f0;padding:4px 8px;border:1px solid #000;border-bottom:none;">BAHAGIAN A : MAKLUMAT PEMOHON</div>
-                <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:12px;">
+                <div style="font-size:10px;font-weight:bold;background:#e2e8f0;padding:3px 6px;border:1px solid #000;border-bottom:none;">BAHAGIAN A : MAKLUMAT PEMOHON</div>
+                <table style="width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:10px;">
                     <tr>
-                        <td style="border:1px solid #000;padding:4px;width:25%;font-weight:bold;">1. Nama Pegawai</td>
-                        <td style="border:1px solid #000;padding:4px;width:25%;">${c.nama || "-"}</td>
-                        <td style="border:1px solid #000;padding:4px;width:25%;font-weight:bold;">2. No. Kad Pengenalan</td>
-                        <td style="border:1px solid #000;padding:4px;width:25%;">${c.kp || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;width:24%;font-weight:bold;">1. Nama Pegawai</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;width:26%;">${c.nama || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;width:24%;font-weight:bold;">2. No. Kad Pengenalan</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;width:26%;">${c.kp || "-"}</td>
                     </tr>
                     <tr>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">3. Jawatan</td>
-                        <td style="border:1px solid #000;padding:4px;">${c.jawatan || "-"}</td>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">4. Unit / Tempat Bertugas</td>
-                        <td style="border:1px solid #000;padding:4px;">${c.unit || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">3. Jawatan</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;">${c.jawatan || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">4. Unit / Tempat Bertugas</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;">${c.unit || "-"}</td>
                     </tr>
                     <tr>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">5. Hospital / Klinik</td>
-                        <td style="border:1px solid #000;padding:4px;">${c.hospital || "-"}</td>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">6. E-mel &amp; No. Tel</td>
-                        <td style="border:1px solid #000;padding:4px;">${c.email || "-"} / ${c.tel || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">5. Hospital / Klinik</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;">${c.hospital || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">6. E-mel &amp; No. Tel</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;">${c.email || "-"} / ${c.tel || "-"}</td>
                     </tr>
                     <tr>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">8. Lokasi Lokum</td>
-                        <td style="border:1px solid #000;padding:4px;">${c.lokasi || "-"}</td>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">9. Bank &amp; No. Akaun</td>
-                        <td style="border:1px solid #000;padding:4px;">${c.bank || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">8. Lokasi Lokum</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;">${c.lokasi || "-"}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">9. Bank &amp; No. Akaun</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;">${c.bank || "-"}</td>
                     </tr>
                     <tr>
-                        <td style="border:1px solid #000;padding:4px;font-weight:bold;">10. Bulan / Tahun Tuntutan</td>
-                        <td colspan="3" style="border:1px solid #000;padding:4px;font-weight:bold;">${c.bulan} ${c.tahun}</td>
+                        <td style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">10. Bulan / Tahun Tuntutan</td>
+                        <td colspan="3" style="border:1px solid #000;padding:3.5px 5px;font-weight:bold;">${c.bulan} ${c.tahun}</td>
                     </tr>
                 </table>
 
-                <div style="font-size:11px;font-weight:bold;background:#e2e8f0;padding:4px 8px;border:1px solid #000;border-bottom:none;">BAHAGIAN B : BUTIRAN TUNTUTAN</div>
-                <table style="width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:14px;">
+                <div style="font-size:10px;font-weight:bold;background:#e2e8f0;padding:3px 6px;border:1px solid #000;border-bottom:none;">BAHAGIAN B : BUTIRAN TUNTUTAN</div>
+                <table style="width:100%;border-collapse:collapse;font-size:9px;margin-bottom:12px;">
                     <thead>
                         <tr style="background:#f1f5f9;">
-                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Bil.</th>
-                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Tarikh</th>
-                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Hari</th>
-                            <th colspan="2" style="border:1px solid #000;padding:4px;">Waktu Kerja Hakiki</th>
-                            <th colspan="2" style="border:1px solid #000;padding:4px;">Waktu Tuntutan Lokum</th>
-                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Jumlah Jam</th>
-                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Kadar (RM)</th>
-                            <th rowspan="2" style="border:1px solid #000;padding:4px;">Amaun (RM)</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:3px;">Bil.</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:3px;">Tarikh</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:3px;">Hari</th>
+                            <th colspan="2" style="border:1px solid #000;padding:3px;">Waktu Kerja Hakiki</th>
+                            <th colspan="2" style="border:1px solid #000;padding:3px;">Waktu Tuntutan Lokum</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:3px;">Jumlah Jam</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:3px;">Kadar (RM)</th>
+                            <th rowspan="2" style="border:1px solid #000;padding:3px;">Amaun (RM)</th>
                         </tr>
                         <tr style="background:#f1f5f9;">
-                            <th style="border:1px solid #000;padding:3px;">Masuk</th>
-                            <th style="border:1px solid #000;padding:3px;">Keluar</th>
-                            <th style="border:1px solid #000;padding:3px;">Masuk</th>
-                            <th style="border:1px solid #000;padding:3px;">Keluar</th>
+                            <th style="border:1px solid #000;padding:2px;">Masuk</th>
+                            <th style="border:1px solid #000;padding:2px;">Keluar</th>
+                            <th style="border:1px solid #000;padding:2px;">Masuk</th>
+                            <th style="border:1px solid #000;padding:2px;">Keluar</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
                     <tfoot>
                         <tr style="font-weight:bold;background:#f8fafc;">
-                            <td colspan="7" style="border:1px solid #000;padding:5px;text-align:right;">JUMLAH KESELURUHAN:</td>
-                            <td style="border:1px solid #000;padding:5px;text-align:right;">${Number(c.totalHours || 0).toFixed(2)}</td>
-                            <td style="border:1px solid #000;padding:5px;"></td>
-                            <td style="border:1px solid #000;padding:5px;text-align:right;">RM ${Number(c.totalAmount || 0).toFixed(2)}</td>
+                            <td colspan="7" style="border:1px solid #000;padding:4px 5px;text-align:right;">JUMLAH KESELURUHAN:</td>
+                            <td style="border:1px solid #000;padding:4px 5px;text-align:right;">${Number(c.totalHours || 0).toFixed(2)}</td>
+                            <td style="border:1px solid #000;padding:4px 5px;"></td>
+                            <td style="border:1px solid #000;padding:4px 5px;text-align:right;">RM ${Number(c.totalAmount || 0).toFixed(2)}</td>
                         </tr>
                     </tfoot>
                 </table>
 
-                <div style="border:1px solid #000;padding:10px;margin-bottom:10px;font-size:10px;">
-                    <div style="font-weight:bold;margin-bottom:4px;">BAHAGIAN C : PERAKUAN PEMOHON</div>
-                    <p style="margin:0 0 18px;line-height:1.45;">Saya mengaku bahawa saya tidak menerima sebarang elaun atau bayaran lain atas tugas atas panggilan (on-call) bagi tempoh yang sama dengan tuntutan ini. Semua butiran tuntutan yang saya nyatakan di atas adalah tepat dan benar dan saya bertanggungjawab terhadap semua maklumat yang dinyatakan.</p>
-                    <div style="display:flex;justify-content:space-between;margin-top:24px;">
+                <div style="border:1px solid #000;padding:8px 10px;margin-bottom:8px;font-size:9.5px;page-break-inside:avoid;">
+                    <div style="font-weight:bold;margin-bottom:3px;">BAHAGIAN C : PERAKUAN PEMOHON</div>
+                    <p style="margin:0 0 16px;line-height:1.4;">Saya mengaku bahawa saya tidak menerima sebarang elaun atau bayaran lain atas tugas atas panggilan (on-call) bagi tempoh yang sama dengan tuntutan ini. Semua butiran tuntutan yang saya nyatakan di atas adalah tepat dan benar dan saya bertanggungjawab terhadap semua maklumat yang dinyatakan.</p>
+                    <div style="display:flex;justify-content:space-between;margin-top:20px;">
                         <div>Tandatangan: ___________________________<br>Nama: <strong>${c.nama || ""}</strong></div>
                         <div>Tarikh: <strong>${c.tarikhAkuan || "________________"}</strong></div>
                     </div>
                 </div>
 
-                <div style="border:1px solid #000;padding:10px;font-size:10px;">
-                    <div style="font-weight:bold;margin-bottom:4px;">BAHAGIAN D : PENGESAHAN KETUA JABATAN</div>
-                    <p style="margin:0 0 18px;line-height:1.45;">Dengan ini saya mengesahkan bahawa pegawai ini dikehendaki menjalankan tugas di Jabatan Kecemasan Hospital selepas waktu pejabat dan telah menjalankan tugasnya sepertimana tuntutan tersebut. Tuntutan dan dokumen yang disertakan adalah benar dan tepat.</p>
-                    <div style="display:flex;justify-content:space-between;margin-top:28px;">
+                <div style="border:1px solid #000;padding:8px 10px;font-size:9.5px;page-break-inside:avoid;">
+                    <div style="font-weight:bold;margin-bottom:3px;">BAHAGIAN D : PENGESAHAN KETUA JABATAN</div>
+                    <p style="margin:0 0 16px;line-height:1.4;">Dengan ini saya mengesahkan bahawa pegawai ini dikehendaki menjalankan tugas di Jabatan Kecemasan Hospital selepas waktu pejabat dan telah menjalankan tugasnya sepertimana tuntutan tersebut. Tuntutan dan dokumen yang disertakan adalah benar dan tepat.</p>
+                    <div style="display:flex;justify-content:space-between;margin-top:24px;">
                         <div>Tandatangan &amp; Cop Rasmi:<br><br>___________________________<br>Nama &amp; Jawatan:</div>
                         <div>Tarikh: ________________</div>
                     </div>
@@ -1410,9 +1467,14 @@
         function downloadPrintableForm() {
             const content = document.getElementById("print-sheet").innerHTML;
             const htmlDoc = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Borang Tuntutan Lokum Johor 2026</title>
-                <style>body{font-family:Arial,sans-serif;padding:20px;color:#000;} .wrap{max-width:210mm;margin:auto;} @media print{.no-print{display:none;}}</style></head>
+                <style>
+                    @page { size: A4 portrait; margin: 10mm; }
+                    body{font-family:Arial,sans-serif;padding:12px;color:#000;margin:0;}
+                    .wrap{width:100%;max-width:190mm;margin:auto;}
+                    @media print{.no-print{display:none;} body{padding:0;}}
+                </style></head>
                 <body><div class="no-print" style="text-align:right;margin-bottom:12px;">
-                <button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Cetak / Simpan PDF (A4)</button></div>
+                <button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Cetak / Simpan PDF (Fit to A4)</button></div>
                 <div class="wrap">${content}</div></body></html>`;
             const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8;" });
             const a = document.createElement("a");
@@ -1421,24 +1483,27 @@
             document.body.appendChild(a);
             a.click();
             a.remove();
-            showToast("Borang HTML berjaya dimuat turun. Buka fail tersebut untuk cetak / simpan PDF.", "success");
+            showToast("Borang HTML (Fit to A4) berjaya dimuat turun.", "success");
         }
 
         /* ==================== SENARAI & ADMIN ==================== */
         function renderHistoryTable() {
             const claims = getVisibleClaims();
-            document.getElementById("history-table-body").innerHTML = claims.length ? claims.map(c => `
+            document.getElementById("history-table-body").innerHTML = claims.length ? claims.map(c => {
+                const canEdit = c.status === "Draf" || c.status === "Dikembalikan untuk Pembetulan";
+                return `
                 <tr class="hover:bg-slate-50">
                     <td class="p-2.5"><p class="font-bold text-johor-blue">${c.id}</p><p class="text-[10px] text-slate-500">${c.bulan} ${c.tahun}</p></td>
                     <td class="p-2.5">${c.lokasi || c.hospital || "-"}</td>
                     <td class="p-2.5 text-right font-mono">${Number(c.totalHours || 0).toFixed(2)}</td>
                     <td class="p-2.5 text-right font-mono font-bold text-johor-blue">${Number(c.totalAmount || 0).toFixed(2)}</td>
                     <td class="p-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${statusBadgeClass(c.status)}">${c.status}</span></td>
-                    <td class="p-2.5 text-center">
-                        <button type="button" onclick="openPrintPreviewById('${c.id}')" class="px-2 py-1 bg-blue-50 text-johor-blue rounded font-semibold hover:bg-blue-100">Pratonton</button>
+                    <td class="p-2.5 text-center whitespace-nowrap space-x-1">
+                        ${canEdit ? `<button type="button" onclick="editClaimById('${c.id}')" class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded font-semibold hover:bg-amber-200">Edit</button>` : ""}
+                        <button type="button" onclick="openPrintPreviewById('${c.id}')" class="px-2.5 py-1 bg-blue-50 text-johor-blue rounded font-semibold hover:bg-blue-100">Pratonton</button>
                     </td>
                 </tr>
-            `).join("") : `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tiada rekod tuntutan ditemui.</td></tr>`;
+            `;}).join("") : `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tiada rekod tuntutan ditemui.</td></tr>`;
         }
 
         function handleLogoUpload(event) {
@@ -1602,7 +1667,7 @@
             const hrs = filtered.reduce((s, c) => s + Number(c.totalHours || 0), 0);
             const amt = filtered.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
             const rows = filtered.map((c, i) => `<tr><td style="border:1px solid #333;padding:6px;text-align:center;">${i+1}</td><td style="border:1px solid #333;padding:6px;">${c.nama||"-"}</td><td style="border:1px solid #333;padding:6px;">${c.jawatan||"-"}</td><td style="border:1px solid #333;padding:6px;">${c.lokasi||c.hospital||"-"}</td><td style="border:1px solid #333;padding:6px;text-align:right;">${Number(c.totalHours||0).toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:right;">${Number(c.totalAmount||0).toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:center;">${c.status}</td></tr>`).join("");
-            const htmlDoc = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Laporan Bulanan</title><style>body{font-family:Arial,sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;font-size:12px;}@media print{.no-print{display:none;}}</style></head><body><div class="no-print" style="text-align:right;margin-bottom:10px;"><button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer;">Cetak / PDF</button></div><h2>LAPORAN BULANAN e-LOKUM JOHOR (${bulan} ${tahun})</h2><table><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #333;padding:6px;">Bil.</th><th style="border:1px solid #333;padding:6px;">Nama</th><th style="border:1px solid #333;padding:6px;">Jawatan</th><th style="border:1px solid #333;padding:6px;">Hospital/Lokasi</th><th style="border:1px solid #333;padding:6px;">Jam</th><th style="border:1px solid #333;padding:6px;">Amaun (RM)</th><th style="border:1px solid #333;padding:6px;">Status</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="font-weight:bold;"><td colspan="4" style="border:1px solid #333;padding:6px;text-align:right;">JUMLAH:</td><td style="border:1px solid #333;padding:6px;text-align:right;">${hrs.toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:right;">RM ${amt.toFixed(2)}</td><td style="border:1px solid #333;padding:6px;"></td></tr></tfoot></table></body></html>`;
+            const htmlDoc = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Laporan Bulanan</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Arial,sans-serif;padding:16px;}table{width:100%;border-collapse:collapse;font-size:11px;}@media print{.no-print{display:none;}body{padding:0;}}</style></head><body><div class="no-print" style="text-align:right;margin-bottom:10px;"><button onclick="window.print()" style="background:#0F294A;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer;">Cetak / PDF (Fit to A4)</button></div><h2>LAPORAN BULANAN e-LOKUM JOHOR (${bulan} ${tahun})</h2><table><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #333;padding:6px;">Bil.</th><th style="border:1px solid #333;padding:6px;">Nama</th><th style="border:1px solid #333;padding:6px;">Jawatan</th><th style="border:1px solid #333;padding:6px;">Hospital/Lokasi</th><th style="border:1px solid #333;padding:6px;">Jam</th><th style="border:1px solid #333;padding:6px;">Amaun (RM)</th><th style="border:1px solid #333;padding:6px;">Status</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="font-weight:bold;"><td colspan="4" style="border:1px solid #333;padding:6px;text-align:right;">JUMLAH:</td><td style="border:1px solid #333;padding:6px;text-align:right;">${hrs.toFixed(2)}</td><td style="border:1px solid #333;padding:6px;text-align:right;">RM ${amt.toFixed(2)}</td><td style="border:1px solid #333;padding:6px;"></td></tr></tfoot></table></body></html>`;
             const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8;" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
