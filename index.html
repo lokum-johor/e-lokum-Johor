@@ -924,141 +924,37 @@
             } catch (e) {}
         }
 
-        async function syncFromGoogleSheets() {
-            if (!state.settings.googleSheetUrl || !state.user) return;
+        async function deleteClaimFromGoogleSheets(id) {
+            if (!state.settings.googleSheetUrl) return;
             try {
-                const url = `${state.settings.googleSheetUrl}?email=${encodeURIComponent(state.user.email)}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                if (data.status === "ok" && Array.isArray(data.claims)) {
-                    state.claims = data.claims;
+                await fetch(state.settings.googleSheetUrl, {
+                    method: "POST",
+                    body: JSON.stringify({ action: "deleteClaim", id })
+                });
+            } catch (e) {}
+        }
+
+        window.deleteClaimById = function(id) {
+            const c = state.claims.find(x => x.id === id);
+            if (!c) return;
+            const isDraft = c.status === "Draf";
+            openConfirmModal(
+                isDraft ? "Padam Draf Tuntutan" : "Batalkan Tuntutan",
+                `Adakah anda pasti mahu ${isDraft ? "memadam draf" : "membatalkan dan memadam"} tuntutan ${c.id} (${c.bulan} ${c.tahun})? Tindakan ini tidak boleh diundur.`,
+                async () => {
+                    state.claims = state.claims.filter(x => x.id !== id);
+                    if (state.activeClaimId === id) state.activeClaimId = null;
                     persistState();
                     renderDashboard();
                     renderHistoryTable();
-                    if (state.user.role === "admin" || state.user.email.toLowerCase() === ADMIN_EMAIL) {
-                        populateReportFilters();
-                        renderMonthlyReport();
+                    if (state.user && (state.user.role === "admin" || state.user.email.toLowerCase() === ADMIN_EMAIL)) {
                         renderAdminTable();
+                        renderMonthlyReport();
                     }
-                    showToast("Data berjaya disegerakkan dari Google Sheets.", "success");
+                    await deleteClaimFromGoogleSheets(id);
+                    showToast(`Tuntutan ${id} telah ${isDraft ? "dipadam" : "dibatalkan"}.`, "success");
                 }
-            } catch (e) {
-                showToast("Tidak dapat menarik data dari Google Sheets.", "warning");
-            }
-        }
-
-        /* ==================== DASHBOARD ==================== */
-        function getVisibleClaims() {
-            if (!state.user) return [];
-            const isAdmin = state.user.role === "admin" || state.user.email.toLowerCase() === ADMIN_EMAIL;
-            if (isAdmin) return state.claims;
-            return state.claims.filter(c => (c.ownerEmail || c.email || "").toLowerCase() === state.user.email.toLowerCase());
-        }
-
-        function renderDashboard() {
-            const claims = getVisibleClaims();
-            const totalClaims = claims.length;
-            const totalHours = claims.reduce((s, c) => s + Number(c.totalHours || 0), 0);
-            const totalAmount = claims.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
-            const inReview = claims.filter(c => c.status === "Dihantar" || c.status === "Dalam Semakan").length;
-            const approved = claims.filter(c => c.status === "Diluluskan").length;
-            const returned = claims.filter(c => c.status === "Dikembalikan untuk Pembetulan").length;
-
-            document.getElementById("kpi-cards").innerHTML = `
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Jumlah Tuntutan</p><p class="text-xl font-extrabold text-johor-blue mt-1">${totalClaims}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Jumlah Jam</p><p class="text-xl font-extrabold text-johor-blue mt-1">${totalHours.toFixed(1)}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Amaun (RM)</p><p class="text-xl font-extrabold text-emerald-700 mt-1">${totalAmount.toFixed(0)}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Dalam Semakan</p><p class="text-xl font-extrabold text-blue-600 mt-1">${inReview}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Diluluskan</p><p class="text-xl font-extrabold text-emerald-600 mt-1">${approved}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-[11px] text-slate-500 font-medium">Dikembalikan</p><p class="text-xl font-extrabold text-johor-red mt-1">${returned}</p></div>
-            `;
-
-            const monthTotals = BULAN_LIST.map(b => claims.filter(c => c.bulan === b).reduce((s, c) => s + Number(c.totalAmount || 0), 0));
-            const ctx = document.getElementById("monthlyChart").getContext("2d");
-            if (monthlyChartInstance) monthlyChartInstance.destroy();
-            monthlyChartInstance = new Chart(ctx, {
-                type: "bar",
-                data: {
-                    labels: BULAN_LIST.map(b => b.slice(0, 3)),
-                    datasets: [{ label: "Amaun (RM)", data: monthTotals, backgroundColor: "#0F294A", borderRadius: 6 }]
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-            });
-
-            const recent = claims.slice(-5).reverse();
-            document.getElementById("recent-activities").innerHTML = recent.length ? recent.map(c => `
-                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="font-bold text-slate-800 truncate">${c.nama || c.id}</p>
-                        <p class="text-[10px] text-slate-500">${c.bulan} ${c.tahun} • RM ${Number(c.totalAmount || 0).toFixed(2)}</p>
-                    </div>
-                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-full shrink-0 ${statusBadgeClass(c.status)}">${c.status}</span>
-                </div>
-            `).join("") : `<p class="text-slate-400 text-center py-6">Tiada aktiviti tuntutan lagi.</p>`;
-        }
-
-        /* ==================== BORANG TUNTUTAN DIGITAL ==================== */
-        function startNewClaim() {
-            state.activeClaimId = null;
-            const u = state.user || {};
-            document.getElementById("a-nama").value = u.nama || "";
-            document.getElementById("a-kp").value = u.kp || "";
-            if (u.jawatan) document.getElementById("a-jawatan").value = u.jawatan;
-            document.getElementById("a-unit").value = u.unit || "";
-            document.getElementById("a-hospital").value = u.hospital || "";
-            document.getElementById("a-email").value = u.email || "";
-            document.getElementById("a-tel").value = u.tel || "";
-            document.getElementById("a-bank").value = u.bank || "";
-            document.getElementById("a-bulan").value = BULAN_LIST[new Date().getMonth()];
-            document.getElementById("a-tahun").value = 2026;
-            document.getElementById("c-tarikh").value = new Date().toISOString().split("T")[0];
-            document.getElementById("c-nama-sahkan").value = u.nama || "";
-            document.getElementById("c-agree").checked = false;
-            document.getElementById("form-status-badge").textContent = "Draf";
-            state.isFirstTime = false;
-            document.getElementById("chk-first-time").checked = false;
-            state.activeChecklist = CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }));
-            state.activeRows = [{
-                tarikh: new Date().toISOString().split("T")[0],
-                hakikiIn: "08:00", hakikiOut: "17:00",
-                lokumIn: "17:00", lokumOut: "22:00",
-                hours: 5, rate: getRateForJawatan(document.getElementById("a-jawatan").value),
-                amount: 5 * getRateForJawatan(document.getElementById("a-jawatan").value)
-            }];
-            renderClaimRows();
-            renderChecklist();
-            navigate("form");
-        }
-
-        window.editClaimById = function(id) {
-            const c = state.claims.find(x => x.id === id);
-            if (!c) return;
-            state.activeClaimId = c.id;
-            document.getElementById("a-nama").value = c.nama || "";
-            document.getElementById("a-kp").value = c.kp || "";
-            if (c.jawatan) document.getElementById("a-jawatan").value = c.jawatan;
-            document.getElementById("a-unit").value = c.unit || "";
-            document.getElementById("a-hospital").value = c.hospital || "";
-            document.getElementById("a-email").value = c.email || "";
-            document.getElementById("a-tel").value = c.tel || "";
-            if (c.lokasi) document.getElementById("a-lokasi").value = c.lokasi;
-            document.getElementById("a-bank").value = c.bank || "";
-            if (c.bulan) document.getElementById("a-bulan").value = c.bulan;
-            document.getElementById("a-tahun").value = c.tahun || 2026;
-            document.getElementById("c-tarikh").value = c.tarikhAkuan || new Date().toISOString().split("T")[0];
-            document.getElementById("c-nama-sahkan").value = c.nama || "";
-            document.getElementById("c-agree").checked = false;
-            document.getElementById("form-status-badge").textContent = c.status || "Draf";
-            state.isFirstTime = Boolean(c.isFirstTime);
-            document.getElementById("chk-first-time").checked = state.isFirstTime;
-            state.activeChecklist = Array.isArray(c.checklist) && c.checklist.length === CHECKLIST_DOCS.length
-                ? JSON.parse(JSON.stringify(c.checklist))
-                : CHECKLIST_DOCS.map(() => ({ checked: false, fileName: "" }));
-            state.activeRows = Array.isArray(c.rows) ? JSON.parse(JSON.stringify(c.rows)) : [];
-            renderClaimRows();
-            renderChecklist();
-            navigate("form");
-            showToast(`Draf/Tuntutan ${c.id} dibuka untuk disunting.`, "info");
+            );
         };
 
         function timeToMinutes(t) {
@@ -1491,6 +1387,7 @@
             const claims = getVisibleClaims();
             document.getElementById("history-table-body").innerHTML = claims.length ? claims.map(c => {
                 const canEdit = c.status === "Draf" || c.status === "Dikembalikan untuk Pembetulan";
+                const canDelete = c.status !== "Diluluskan";
                 return `
                 <tr class="hover:bg-slate-50">
                     <td class="p-2.5"><p class="font-bold text-johor-blue">${c.id}</p><p class="text-[10px] text-slate-500">${c.bulan} ${c.tahun}</p></td>
@@ -1501,6 +1398,7 @@
                     <td class="p-2.5 text-center whitespace-nowrap space-x-1">
                         ${canEdit ? `<button type="button" onclick="editClaimById('${c.id}')" class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded font-semibold hover:bg-amber-200">Edit</button>` : ""}
                         <button type="button" onclick="openPrintPreviewById('${c.id}')" class="px-2.5 py-1 bg-blue-50 text-johor-blue rounded font-semibold hover:bg-blue-100">Pratonton</button>
+                        ${canDelete ? `<button type="button" onclick="deleteClaimById('${c.id}')" class="px-2.5 py-1 bg-red-50 text-johor-red rounded font-semibold hover:bg-red-100">${c.status === "Draf" ? "Padam" : "Batal"}</button>` : ""}
                     </td>
                 </tr>
             `;}).join("") : `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tiada rekod tuntutan ditemui.</td></tr>`;
@@ -1555,6 +1453,7 @@
                         <button type="button" onclick="openPrintPreviewById('${c.id}')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-semibold">Lihat</button>
                         <button type="button" onclick="updateClaimStatus('${c.id}','Diluluskan')" class="px-2 py-1 bg-emerald-100 text-emerald-800 hover:bg-emerald-200 rounded font-semibold">Lulus</button>
                         <button type="button" onclick="updateClaimStatus('${c.id}','Dikembalikan untuk Pembetulan')" class="px-2 py-1 bg-red-100 text-red-800 hover:bg-red-200 rounded font-semibold">Kembalikan</button>
+                        <button type="button" onclick="deleteClaimById('${c.id}')" class="px-2 py-1 bg-red-50 text-johor-red hover:bg-red-100 rounded font-semibold">Padam</button>
                     </td>
                 </tr>
             `).join("") : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Tiada tuntutan ditemui.</td></tr>`;
